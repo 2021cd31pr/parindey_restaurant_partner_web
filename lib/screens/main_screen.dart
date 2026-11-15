@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/partner_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/restaurant_selector_dialog.dart';
+import 'login_screen.dart';
+import 'live_orders_tab.dart';
+import 'menu_dishes_tab.dart';
+import 'combos_tab.dart';
+import 'sales_analytics_tab.dart';
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({Key? key}) : super(key: key);
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _currentIndex = 0;
+
+  final List<Widget> _tabs = const [
+    LiveOrdersTab(),
+    MenuDishesTab(),
+    CombosTab(),
+    SalesAnalyticsTab(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<PartnerProvider>(context);
+
+    // Count new placed orders for badge
+    final newOrdersCount = provider.orders.where((o) => o.status.toUpperCase() == 'PLACED' || o.status.toUpperCase() == 'NEW').length;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.local_fire_department_rounded, color: AppColors.primaryOrange, size: 24),
+                SizedBox(width: 6),
+                Text(
+                  'Parindey Partner',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            // Restaurant Selector Trigger
+            GestureDetector(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const RestaurantSelectorDialog(),
+                );
+              },
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      provider.activeRestaurantName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: AppColors.primaryAmber, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.primaryAmber),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh Data',
+            onPressed: () {
+              provider.refreshAll();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Refreshing partner data...'), duration: Duration(seconds: 1)),
+              );
+            },
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (val) async {
+              if (val == 'logout') {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Logout'),
+                    content: const Text('Are you sure you want to log out of Parindey Partner?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await provider.logout();
+                          if (mounted) {
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            );
+                          }
+                        },
+                        child: const Text('Logout'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+            },
+            itemBuilder: (ctx) => [
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, color: Colors.redAccent, size: 20),
+                    SizedBox(width: 8),
+                    Text('Logout', style: TextStyle(color: Colors.redAccent)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: _tabs[_currentIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+        type: BottomNavigationBarType.fixed,
+        items: [
+          BottomNavigationBarItem(
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.receipt_long_rounded),
+                if (newOrdersCount > 0)
+                  Positioned(
+                    right: -6,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$newOrdersCount',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            label: 'Orders',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.restaurant_menu_rounded),
+            label: 'Menu',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.local_offer_rounded),
+            label: 'Deals',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Sales',
+          ),
+        ],
+      ),
+    );
+  }
+}

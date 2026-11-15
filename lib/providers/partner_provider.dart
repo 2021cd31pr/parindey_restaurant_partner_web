@@ -1,0 +1,642 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/restaurant.dart';
+import '../models/category.dart';
+import '../models/dish.dart';
+import '../models/combo.dart';
+import '../models/order.dart';
+import '../models/sales_analytics.dart';
+import '../models/auth_response.dart';
+import '../services/api_service.dart';
+
+class PartnerProvider with ChangeNotifier {
+  final PartnerApiService _apiService = PartnerApiService();
+
+  // Auth State
+  bool _isLoggedIn = false;
+  bool _isLoggingIn = false;
+  String? _accessToken;
+  String? _cityName;
+  String? _loginError;
+
+  bool get isLoggedIn => _isLoggedIn;
+  bool get isLoggingIn => _isLoggingIn;
+  String? get accessToken => _accessToken;
+  String? get cityName => _cityName;
+  String? get loginError => _loginError;
+
+  // Active Restaurant State
+  String _activeRestaurantId = 'aec9b667-4f70-4e11-8551-231d6e1879d8';
+  String _activeRestaurantName = 'Parindey Restaurant';
+  List<Restaurant> _availableRestaurants = [];
+
+  String get activeRestaurantId => _activeRestaurantId;
+  String get activeRestaurantName => _activeRestaurantName;
+  List<Restaurant> get availableRestaurants => _availableRestaurants;
+
+  // Data Collections
+  List<MenuCategory> _categories = [];
+  List<Dish> _dishes = [];
+  List<Combo> _combos = [];
+  List<OrderModel> _orders = [];
+  SalesAnalytics? _salesAnalytics;
+
+  List<MenuCategory> get categories => _categories;
+  List<Dish> get dishes => _dishes;
+  List<Combo> get combos => _combos;
+  List<OrderModel> get orders => _orders;
+  SalesAnalytics? get salesAnalytics => _salesAnalytics;
+
+  // Filters
+  String _orderStatusFilter = 'ALL';
+  String _selectedCategoryId = 'ALL';
+
+  String get orderStatusFilter => _orderStatusFilter;
+  String get selectedCategoryId => _selectedCategoryId;
+
+  // Loading States
+  bool _isLoading = false;
+  bool _isLoadingOrders = false;
+  bool _isLoadingMenu = false;
+  bool _isLoadingCombos = false;
+  bool _isLoadingAnalytics = false;
+  bool _isSaving = false;
+
+  bool get isLoading => _isLoading;
+  bool get isLoadingOrders => _isLoadingOrders;
+  bool get isLoadingMenu => _isLoadingMenu;
+  bool get isLoadingCombos => _isLoadingCombos;
+  bool get isLoadingAnalytics => _isLoadingAnalytics;
+  bool get isSaving => _isSaving;
+
+  // Error Messages
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  PartnerProvider() {
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedLoggedIn = prefs.getBool('key_is_logged_in') ?? false;
+      final savedId = prefs.getString('key_restaurant_id');
+      final savedName = prefs.getString('key_restaurant_name');
+      final savedToken = prefs.getString('key_access_token');
+      final savedCity = prefs.getString('key_city_name');
+
+      if (savedLoggedIn || (savedId != null && savedId.isNotEmpty)) {
+        _isLoggedIn = true;
+        if (savedId != null && savedId.isNotEmpty) _activeRestaurantId = savedId;
+        if (savedName != null && savedName.isNotEmpty) _activeRestaurantName = savedName;
+        _accessToken = savedToken;
+        _cityName = savedCity;
+        await fetchRestaurants();
+        await refreshAll();
+      }
+    } catch (e) {
+      // Safely ignore SharedPreferences plugin load exception if cold restarting
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  // --- Auth Login & Logout ---
+  Future<bool> login(String username, String password) async {
+    _isLoggingIn = true;
+    _loginError = null;
+    notifyListeners();
+
+    try {
+      final jsonResponse = await _apiService.login(
+        username: username.trim(),
+        password: password.trim(),
+      );
+
+      final auth = AuthResponse.fromJson(jsonResponse);
+
+      _activeRestaurantId = auth.restaurantId.isNotEmpty
+          ? auth.restaurantId
+          : 'aec9b667-4f70-4e11-8551-231d6e1879d8';
+      _activeRestaurantName = auth.restaurantName.isNotEmpty
+          ? auth.restaurantName
+          : 'Parindey Restaurant';
+      _cityName = auth.cityName;
+      _accessToken = auth.accessToken;
+      _isLoggedIn = true;
+
+      // Persist in SharedPreferences safely
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('key_is_logged_in', true);
+        await prefs.setString('key_restaurant_id', _activeRestaurantId);
+        await prefs.setString('key_restaurant_name', _activeRestaurantName);
+        if (_cityName != null) await prefs.setString('key_city_name', _cityName!);
+        if (_accessToken != null) await prefs.setString('key_access_token', _accessToken!);
+      } catch (_) {}
+
+      _isLoggingIn = false;
+      notifyListeners();
+
+      // Fetch fresh live backend data for logged in restaurant
+      await refreshAll();
+      return true;
+    } catch (e) {
+      _loginError = e.toString().replaceAll('PartnerApiException: ', '');
+      _isLoggingIn = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+    } catch (_) {}
+
+    _isLoggedIn = false;
+    _accessToken = null;
+    _cityName = null;
+    _categories.clear();
+    _dishes.clear();
+    _combos.clear();
+    _orders.clear();
+    _salesAnalytics = null;
+    notifyListeners();
+  }
+
+  void setActiveRestaurant(Restaurant restaurant) async {
+    if (_activeRestaurantId != restaurant.id) {
+      _activeRestaurantId = restaurant.id;
+      _activeRestaurantName = restaurant.name;
+
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('key_restaurant_id', _activeRestaurantId);
+        await prefs.setString('key_restaurant_name', _activeRestaurantName);
+      } catch (_) {}
+
+      notifyListeners();
+      refreshAll();
+    }
+  }
+
+  void setCustomRestaurantId(String customId) async {
+    if (customId.trim().isNotEmpty && _activeRestaurantId != customId.trim()) {
+      _activeRestaurantId = customId.trim();
+      _activeRestaurantName = 'Restaurant (${customId.trim().substring(0, customId.trim().length > 8 ? 8 : customId.trim().length)}...)';
+
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('key_restaurant_id', _activeRestaurantId);
+        await prefs.setString('key_restaurant_name', _activeRestaurantName);
+      } catch (_) {}
+
+      notifyListeners();
+      refreshAll();
+    }
+  }
+
+  void setOrderStatusFilter(String status) {
+    _orderStatusFilter = status;
+    notifyListeners();
+    fetchOrders();
+  }
+
+  void setSelectedCategoryId(String categoryId) {
+    _selectedCategoryId = categoryId;
+    notifyListeners();
+  }
+
+  void clearError() {
+    _errorMessage = null;
+    _loginError = null;
+    notifyListeners();
+  }
+
+  // --- API Calls ---
+
+  Future<void> fetchRestaurants() async {
+    try {
+      final list = await _apiService.fetchRestaurants(token: _accessToken);
+      if (list.isNotEmpty) {
+        _availableRestaurants = list;
+        final currentMatch = list.firstWhere(
+          (r) => r.id == _activeRestaurantId,
+          orElse: () => list.first,
+        );
+        _activeRestaurantName = currentMatch.name;
+      }
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> refreshAll() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    await Future.wait([
+      fetchCategoriesAndDishes(),
+      fetchCombos(),
+      fetchOrders(),
+      fetchSalesAnalytics(),
+    ]);
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  // --- Categories & Dishes ---
+  Future<void> fetchCategoriesAndDishes() async {
+    _isLoadingMenu = true;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait([
+        _apiService.fetchCategories(_activeRestaurantId, token: _accessToken),
+        _apiService.fetchDishes(_activeRestaurantId, token: _accessToken),
+      ]);
+
+      _categories = results[0] as List<MenuCategory>;
+      _dishes = results[1] as List<Dish>;
+    } catch (e) {
+      _errorMessage = 'Failed to load menu: ${e.toString()}';
+    } finally {
+      _isLoadingMenu = false;
+      notifyListeners();
+    }
+  }
+
+  // Create Category
+  Future<bool> addCategory(String name, String description, int displayOrder) async {
+    _isSaving = true;
+    notifyListeners();
+    try {
+      final newCat = await _apiService.createCategory(
+        _activeRestaurantId,
+        name: name,
+        description: description,
+        displayOrder: displayOrder,
+        token: _accessToken,
+      );
+      _categories.add(newCat);
+      _isSaving = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to create category: ${e.toString()}';
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Update Category
+  Future<bool> updateCategory(String categoryId, String name, String description, int displayOrder, bool active) async {
+    _isSaving = true;
+    notifyListeners();
+    try {
+      final updated = await _apiService.updateCategory(
+        _activeRestaurantId,
+        categoryId,
+        name: name,
+        description: description,
+        displayOrder: displayOrder,
+        active: active,
+        token: _accessToken,
+      );
+      final idx = _categories.indexWhere((c) => c.id == categoryId);
+      if (idx != -1) {
+        _categories[idx] = updated;
+      }
+      _isSaving = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to update category: ${e.toString()}';
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Delete Category
+  Future<bool> deleteCategory(String categoryId) async {
+    try {
+      await _apiService.deleteCategory(_activeRestaurantId, categoryId, token: _accessToken);
+      _categories.removeWhere((c) => c.id == categoryId);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to delete category: ${e.toString()}';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Create Dish
+  Future<bool> addDish({
+    required String name,
+    required String description,
+    required String categoryId,
+    required double price,
+    double? originalPrice,
+    double? discountPercentage,
+    String? imageUrl,
+    required bool isVeg,
+    required bool available,
+  }) async {
+    _isSaving = true;
+    notifyListeners();
+    try {
+      final createdDish = await _apiService.createDish(
+        _activeRestaurantId,
+        name: name,
+        description: description,
+        categoryId: categoryId,
+        price: price,
+        originalPrice: originalPrice,
+        discountPercentage: discountPercentage,
+        imageUrl: imageUrl,
+        isVeg: isVeg,
+        available: available,
+        token: _accessToken,
+      );
+
+      _dishes.add(createdDish);
+      _isSaving = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to add dish: ${e.toString()}';
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Update Dish
+  Future<bool> updateDish({
+    required String dishId,
+    required String name,
+    required String description,
+    required String categoryId,
+    required double price,
+    double? originalPrice,
+    double? discountPercentage,
+    String? imageUrl,
+    required bool isVeg,
+    required bool available,
+  }) async {
+    _isSaving = true;
+    notifyListeners();
+
+    final updates = {
+      'name': name,
+      'description': description,
+      'categoryId': categoryId,
+      'price': price,
+      if (originalPrice != null) 'originalPrice': originalPrice,
+      if (discountPercentage != null) 'discountPercentage': discountPercentage,
+      if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
+      'isVeg': isVeg,
+      'available': available,
+    };
+
+    try {
+      final updatedDish = await _apiService.updateDish(
+        _activeRestaurantId,
+        dishId,
+        updates,
+        token: _accessToken,
+      );
+
+      final index = _dishes.indexWhere((d) => d.id == dishId);
+      if (index != -1) {
+        _dishes[index] = updatedDish;
+      }
+      _isSaving = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to update dish: ${e.toString()}';
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // Toggle Dish Availability
+  Future<void> toggleDishAvailability(Dish dish) async {
+    final updatedAvailability = !dish.available;
+    final index = _dishes.indexWhere((d) => d.id == dish.id);
+    if (index != -1) {
+      _dishes[index] = dish.copyWith(available: updatedAvailability);
+      notifyListeners();
+    }
+
+    try {
+      await _apiService.updateDish(_activeRestaurantId, dish.id, {
+        'name': dish.name,
+        'categoryId': dish.categoryId,
+        'price': dish.price,
+        'isVeg': dish.isVeg,
+        'available': updatedAvailability,
+      }, token: _accessToken);
+    } catch (_) {
+      if (index != -1) {
+        _dishes[index] = dish;
+        notifyListeners();
+      }
+    }
+  }
+
+  // Delete Dish
+  Future<bool> deleteDish(String dishId) async {
+    try {
+      await _apiService.deleteDish(_activeRestaurantId, dishId, token: _accessToken);
+      _dishes.removeWhere((d) => d.id == dishId);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to delete dish: ${e.toString()}';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // --- Combos ---
+  Future<void> fetchCombos() async {
+    _isLoadingCombos = true;
+    notifyListeners();
+
+    try {
+      final results = await _apiService.fetchCombos(_activeRestaurantId, token: _accessToken);
+      _combos = results;
+    } catch (e) {
+      _errorMessage = 'Failed to fetch combos: ${e.toString()}';
+    } finally {
+      _isLoadingCombos = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> addCombo({
+    required String name,
+    required String description,
+    required double price,
+    double? originalPrice,
+    double? discountPercentage,
+    String? imageUrl,
+    required bool available,
+    required String itemsDescription,
+  }) async {
+    _isSaving = true;
+    notifyListeners();
+
+    try {
+      final created = await _apiService.createCombo(
+        _activeRestaurantId,
+        name: name,
+        description: description,
+        price: price,
+        originalPrice: originalPrice,
+        discountPercentage: discountPercentage,
+        imageUrl: imageUrl,
+        available: available,
+        itemsDescription: itemsDescription,
+        token: _accessToken,
+      );
+      _combos.add(created);
+      _isSaving = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to add combo: ${e.toString()}';
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> toggleComboAvailability(Combo combo) async {
+    final updated = !combo.available;
+    final index = _combos.indexWhere((c) => c.id == combo.id);
+    if (index != -1) {
+      _combos[index] = combo.copyWith(available: updated);
+      notifyListeners();
+    }
+
+    try {
+      await _apiService.updateCombo(_activeRestaurantId, combo.id, {
+        'name': combo.name,
+        'price': combo.price,
+        'available': updated,
+        'itemsDescription': combo.itemsDescription ?? '',
+      }, token: _accessToken);
+    } catch (_) {
+      if (index != -1) {
+        _combos[index] = combo;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> deleteCombo(String comboId) async {
+    try {
+      await _apiService.deleteCombo(_activeRestaurantId, comboId, token: _accessToken);
+      _combos.removeWhere((c) => c.id == comboId);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Failed to delete combo: ${e.toString()}';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // --- Orders ---
+  Future<void> fetchOrders() async {
+    _isLoadingOrders = true;
+    notifyListeners();
+
+    try {
+      final results = await _apiService.fetchOrders(
+        _activeRestaurantId,
+        status: _orderStatusFilter,
+        token: _accessToken,
+      );
+      _orders = results;
+    } catch (e) {
+      _errorMessage = 'Failed to fetch orders: ${e.toString()}';
+    } finally {
+      _isLoadingOrders = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateOrderStatus(String orderId, String nextStatus) async {
+    final idx = _orders.indexWhere((o) => o.orderId == orderId);
+    final previousOrder = idx != -1 ? _orders[idx] : null;
+
+    if (idx != -1) {
+      _orders[idx] = _orders[idx].copyWith(status: nextStatus);
+      notifyListeners();
+    }
+
+    try {
+      await _apiService.updateOrderStatus(_activeRestaurantId, orderId, nextStatus, token: _accessToken);
+      return true;
+    } catch (e) {
+      if (idx != -1 && previousOrder != null) {
+        _orders[idx] = previousOrder;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  Future<bool> assignOrderToAdmin(String orderId) async {
+    final idx = _orders.indexWhere((o) => o.orderId == orderId);
+    final previousOrder = idx != -1 ? _orders[idx] : null;
+
+    if (idx != -1) {
+      _orders[idx] = _orders[idx].copyWith(status: 'ASSIGNED_TO_ADMIN');
+      notifyListeners();
+    }
+
+    try {
+      final updated = await _apiService.assignOrderToAdmin(_activeRestaurantId, orderId, token: _accessToken);
+      if (idx != -1) {
+        _orders[idx] = updated;
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      if (idx != -1 && previousOrder != null) {
+        _orders[idx] = previousOrder;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  // --- Sales Analytics ---
+  Future<void> fetchSalesAnalytics() async {
+    _isLoadingAnalytics = true;
+    notifyListeners();
+
+    try {
+      final res = await _apiService.fetchSalesAnalytics(_activeRestaurantId, token: _accessToken);
+      _salesAnalytics = res;
+    } catch (e) {
+      _errorMessage = 'Failed to fetch analytics: ${e.toString()}';
+    } finally {
+      _isLoadingAnalytics = false;
+      notifyListeners();
+    }
+  }
+}

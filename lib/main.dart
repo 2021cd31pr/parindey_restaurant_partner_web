@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'providers/partner_provider.dart';
+import 'theme/app_theme.dart';
+import 'screens/login_screen.dart';
+import 'screens/main_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ParindeyPartnerApp());
+}
+
+class ParindeyPartnerApp extends StatelessWidget {
+  const ParindeyPartnerApp({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => PartnerProvider()),
+      ],
+      child: MaterialApp(
+        title: 'Parindey Partner',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.darkTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.dark,
+        home: Consumer<PartnerProvider>(
+          builder: (context, provider, _) {
+            if (provider.isLoggedIn) {
+              return const MainScreen();
+            } else {
+              return const LoginScreen();
+            }
+          },
+        ),
+      ),
+    );
+  }
+}
