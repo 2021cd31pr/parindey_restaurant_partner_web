@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/dish.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
-import '../widgets/add_edit_dish_sheet.dart';
+import 'add_edit_dish_screen.dart';
 
 class MenuDishesTab extends StatelessWidget {
   const MenuDishesTab({Key? key}) : super(key: key);
@@ -104,14 +104,8 @@ class MenuDishesTab extends StatelessWidget {
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Dish', style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppColors.darkCard,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            builder: (_) => const AddEditDishSheet(),
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AddEditDishScreen()),
           );
         },
       ),
@@ -238,7 +232,7 @@ class MenuDishesTab extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.green.withOpacity(0.2),
+                            color: Colors.green.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -262,14 +256,8 @@ class MenuDishesTab extends StatelessWidget {
               icon: const Icon(Icons.more_vert, color: Colors.grey),
               onSelected: (val) {
                 if (val == 'edit') {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: AppColors.darkCard,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                    ),
-                    builder: (_) => AddEditDishSheet(dish: dish),
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => AddEditDishScreen(dish: dish)),
                   );
                 } else if (val == 'delete') {
                   showDialog(

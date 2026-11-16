@@ -1,10 +1,85 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../theme/app_theme.dart';
 
 class NotificationBuzzerService {
+  static final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
+  static bool _initialized = false;
   static Timer? _buzzerTimer;
+
+  /// Initialize local notification channels and ask system permission
+  static Future<void> init() async {
+    if (_initialized) return;
+
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    const DarwinInitializationSettings initializationSettingsIOS =
+        DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+
+    const InitializationSettings initializationSettings = InitializationSettings(
+      android: initializationSettingsAndroid,
+      iOS: initializationSettingsIOS,
+    );
+
+    await _notificationsPlugin.initialize(
+      initializationSettings,
+    );
+
+    // Request Android 13+ Notification Permission
+    final androidImplementation = _notificationsPlugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImplementation != null) {
+      await androidImplementation.requestNotificationsPermission();
+    }
+
+    _initialized = true;
+  }
+
+  /// Show WhatsApp / Teams style Heads-Up System Dropdown Notification
+  static Future<void> showHeadsUpNotification({
+    required String title,
+    required String body,
+    int notificationId = 1001,
+  }) async {
+    if (!_initialized) await init();
+
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'parindey_high_importance_channel',
+      'Order & System Alerts',
+      channelDescription: 'High priority notifications for incoming orders and system updates',
+      importance: Importance.max,
+      priority: Priority.high,
+      ticker: 'Parindey Alert',
+      playSound: true,
+      enableVibration: true,
+      fullScreenIntent: true,
+      category: AndroidNotificationCategory.call,
+      color: Color(0xFFE23744),
+    );
+
+    const NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+
+    await _notificationsPlugin.show(
+      notificationId,
+      title,
+      body,
+      platformDetails,
+    );
+  }
 
   /// Start playing high-priority order buzzer chime sound and vibration
   static void startOrderBuzzer() {
@@ -32,9 +107,21 @@ class NotificationBuzzerService {
     _buzzerTimer = null;
   }
 
-  /// Show prominent Incoming Order Banner / Popup Overlay
-  static void showIncomingOrderDialog(BuildContext context, {required String orderId, required String customerName, VoidCallback? onAccept}) {
+  /// Show prominent Incoming Order Banner / Popup Overlay & System Notification
+  static void showIncomingOrderDialog(
+    BuildContext context, {
+    required String orderId,
+    required String customerName,
+    VoidCallback? onAccept,
+  }) {
     startOrderBuzzer();
+
+    // Trigger WhatsApp / Teams style system heads-up notification
+    showHeadsUpNotification(
+      title: '🍽️ NEW ORDER RECEIVED!',
+      body: 'Order #$orderId from $customerName. Tap to view and accept.',
+      notificationId: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
 
     showDialog(
       context: context,

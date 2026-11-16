@@ -82,14 +82,17 @@ class _MainScreenState extends State<MainScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryOrange),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('🔔 Notification & Buzzer Alerts Enabled!'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+              await NotificationBuzzerService.init();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('🔔 System Notifications & Order Buzzer Enabled!'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
             },
             child: const Text('Allow Notifications'),
           ),

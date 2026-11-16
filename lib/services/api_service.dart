@@ -104,6 +104,34 @@ class PartnerApiService {
     throw PartnerApiException('Login failed: Invalid credentials');
   }
 
+  // --- Upload Image ---
+  Future<String?> uploadImage(File imageFile, {String? token}) async {
+    final url = '$baseUrl/api/v1/upload/image';
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse(url));
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.files.add(
+        await http.MultipartFile.fromPath('file', imageFile.path),
+      );
+
+      final streamedResponse = await request.send().timeout(timeoutDuration);
+      final response = await http.Response.fromStream(streamedResponse);
+      final data = _processResponse(response);
+
+      if (data is Map<String, dynamic>) {
+        if (data.containsKey('fullUrl')) return data['fullUrl']?.toString();
+        if (data.containsKey('url')) return data['url']?.toString();
+        if (data.containsKey('imageUrl')) return data['imageUrl']?.toString();
+      }
+      return null;
+    } catch (e) {
+      if (e is PartnerApiException) rethrow;
+      throw PartnerApiException('Image upload failed: ${e.toString()}');
+    }
+  }
+
   // --- Fetch Cities Dropdown ---
   Future<List<City>> fetchCities({String? token}) async {
     final endpoints = [
