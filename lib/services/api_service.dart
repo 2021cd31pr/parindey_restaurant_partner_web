@@ -121,7 +121,7 @@ class PartnerApiService {
       final data = _processResponse(response);
 
       if (data is Map<String, dynamic>) {
-        if (data.containsKey('fullUrl')) return data['fullUrl']?.toString();
+        String? resUrl; if (data.containsKey('fullUrl')) resUrl = data['fullUrl']?.toString(); if ((resUrl == null || resUrl.contains('localhost')) && data.containsKey('url')) { final rel = data['url']?.toString() ?? ''; resUrl = rel.startsWith('http') ? rel : '$baseUrl$rel'; } if (resUrl != null) return resUrl;
         if (data.containsKey('url')) return data['url']?.toString();
         if (data.containsKey('imageUrl')) return data['imageUrl']?.toString();
       }
