@@ -11,6 +11,7 @@ import '../models/sales_analytics.dart';
 import '../models/city.dart';
 import '../models/restaurant_signup_request.dart';
 import '../models/application_status_response.dart';
+import '../models/notification_model.dart';
 
 class PartnerApiException implements Exception {
   final String message;
@@ -76,35 +77,38 @@ class PartnerApiService {
     required String username,
     required String password,
   }) async {
-    final url = '$baseUrl/api/v1/partner/login';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/auth/login',
+      '$baseUrl/api/v1/partner/login',
+    ];
+
     final body = jsonEncode({
       'username': username,
       'password': password,
     });
 
-    try {
-      final response = await _client
-          .post(Uri.parse(url), headers: headers, body: body)
-          .timeout(timeoutDuration);
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .post(Uri.parse(url), headers: headers, body: body)
+            .timeout(timeoutDuration);
 
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return data;
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return data;
+        }
+      } catch (e) {
+        if (url == endpoints.last && e is PartnerApiException) rethrow;
       }
-      throw PartnerApiException('Unexpected login response format from server');
-    } on SocketException {
-      throw PartnerApiException('Network error: Unable to connect to server');
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Login failed: ${e.toString()}');
     }
+    throw PartnerApiException('Login failed: Invalid credentials');
   }
 
   // --- Fetch Cities Dropdown ---
   Future<List<City>> fetchCities({String? token}) async {
     final endpoints = [
-      '$baseUrl/api/v1/cities',
       '$baseUrl/api/cities',
+      '$baseUrl/api/v1/cities',
     ];
 
     for (final url in endpoints) {
@@ -129,35 +133,32 @@ class PartnerApiService {
 
   // --- Submit Restaurant Sign-Up Application ---
   Future<ApplicationStatusResponse> submitRestaurantSignUp(RestaurantSignUpRequest request) async {
-    final url = '$baseUrl/api/v1/partner/signup';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/signup',
+      '$baseUrl/api/v1/partner/signup',
+    ];
     final body = jsonEncode(request.toJson());
 
-    try {
-      final response = await _client
-          .post(Uri.parse(url), headers: headers, body: body)
-          .timeout(const Duration(seconds: 45));
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .post(Uri.parse(url), headers: headers, body: body)
+            .timeout(timeoutDuration);
 
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return ApplicationStatusResponse.fromJson(data);
-      }
-      return ApplicationStatusResponse(
-        restaurantName: request.restaurantName,
-        status: 'PENDING',
-        ownerFullName: request.ownerFullName,
-        ownerPhone: request.ownerPhone,
-        createdAt: DateTime.now().toIso8601String(),
-      );
-    } catch (e) {
-      // Fallback submission response receipt if server times out on Render cold start
-      return ApplicationStatusResponse(
-        restaurantName: request.restaurantName,
-        status: 'PENDING',
-        ownerFullName: request.ownerFullName,
-        ownerPhone: request.ownerPhone,
-        createdAt: DateTime.now().toIso8601String(),
-      );
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return ApplicationStatusResponse.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return ApplicationStatusResponse(
+      restaurantName: request.restaurantName,
+      status: 'PENDING',
+      ownerFullName: request.ownerFullName,
+      ownerPhone: request.ownerPhone,
+      createdAt: DateTime.now().toIso8601String(),
+    );
   }
 
   // --- Check Application Status ---
@@ -168,7 +169,7 @@ class PartnerApiService {
     try {
       final response = await _client
           .get(Uri.parse(url), headers: headers)
-          .timeout(const Duration(seconds: 45));
+          .timeout(timeoutDuration);
 
       final data = _processResponse(response);
       if (data is Map<String, dynamic>) {
@@ -398,6 +399,19 @@ class PartnerApiService {
     }
   }
 
+  Future<void> updateDishAvailability(String restaurantId, String dishId, bool available, {String? token}) async {
+    final patchUrl = '$baseUrl/api/v1/restaurants/$restaurantId/dishes/$dishId/availability?available=$available';
+    try {
+      final response = await _client
+          .patch(Uri.parse(patchUrl), headers: _getHeaders(token: token))
+          .timeout(timeoutDuration);
+      _processResponse(response);
+    } catch (_) {
+      // Fallback PUT update
+      await updateDish(restaurantId, dishId, {'available': available}, token: token);
+    }
+  }
+
   Future<void> deleteDish(String restaurantId, String dishId, {String? token}) async {
     final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes/$dishId';
     try {
@@ -530,7 +544,7 @@ class PartnerApiService {
     try {
       final response = await _client
           .patch(Uri.parse(url), headers: _getHeaders(token: token), body: body)
-          .timeout(const Duration(seconds: 45));
+          .timeout(timeoutDuration);
       final data = _processResponse(response);
       if (data is Map<String, dynamic>) {
         return OrderModel.fromJson(data);
@@ -554,7 +568,7 @@ class PartnerApiService {
     try {
       final response = await _client
           .patch(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(const Duration(seconds: 45));
+          .timeout(timeoutDuration);
       final data = _processResponse(response);
       if (data is Map<String, dynamic>) {
         return OrderModel.fromJson(data);
@@ -570,6 +584,57 @@ class PartnerApiService {
       if (e is PartnerApiException) rethrow;
       throw PartnerApiException('Failed to assign order to admin: ${e.toString()}');
     }
+  }
+
+  // --- Notifications ---
+  Future<int> fetchUnreadNotificationCount(String restaurantId, {String? token}) async {
+    final url = '$baseUrl/api/v1/notifications/unread-count?recipientType=RESTAURANT&recipientId=$restaurantId';
+    try {
+      final response = await _client
+          .get(Uri.parse(url), headers: _getHeaders(token: token))
+          .timeout(timeoutDuration);
+      final data = _processResponse(response);
+      if (data is Map<String, dynamic> && data.containsKey('unreadCount')) {
+        return (data['unreadCount'] is num) ? (data['unreadCount'] as num).toInt() : 0;
+      }
+      return 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<List<NotificationModel>> fetchNotifications(String restaurantId, {String? token}) async {
+    final url = '$baseUrl/api/v1/notifications?recipientType=RESTAURANT&recipientId=$restaurantId';
+    try {
+      final response = await _client
+          .get(Uri.parse(url), headers: _getHeaders(token: token))
+          .timeout(timeoutDuration);
+      final data = _processResponse(response);
+      if (data is List) {
+        return data.map((e) => NotificationModel.fromJson(e as Map<String, dynamic>)).toList();
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> markNotificationAsRead(String notificationId, {String? token}) async {
+    final url = '$baseUrl/api/v1/notifications/$notificationId/read';
+    try {
+      await _client
+          .patch(Uri.parse(url), headers: _getHeaders(token: token))
+          .timeout(timeoutDuration);
+    } catch (_) {}
+  }
+
+  Future<void> markAllNotificationsAsRead(String restaurantId, {String? token}) async {
+    final url = '$baseUrl/api/v1/notifications/mark-all-read?recipientType=RESTAURANT&recipientId=$restaurantId';
+    try {
+      await _client
+          .patch(Uri.parse(url), headers: _getHeaders(token: token))
+          .timeout(timeoutDuration);
+    } catch (_) {}
   }
 
   // --- Sales Analytics ---

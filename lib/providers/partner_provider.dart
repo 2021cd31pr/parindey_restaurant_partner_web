@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/restaurant.dart';
@@ -7,6 +8,7 @@ import '../models/combo.dart';
 import '../models/order.dart';
 import '../models/sales_analytics.dart';
 import '../models/auth_response.dart';
+import '../models/notification_model.dart';
 import '../services/api_service.dart';
 
 class PartnerProvider with ChangeNotifier {
@@ -41,11 +43,17 @@ class PartnerProvider with ChangeNotifier {
   List<OrderModel> _orders = [];
   SalesAnalytics? _salesAnalytics;
 
+  // Notifications State
+  List<NotificationModel> _notifications = [];
+  int _unreadNotificationCount = 0;
+
   List<MenuCategory> get categories => _categories;
   List<Dish> get dishes => _dishes;
   List<Combo> get combos => _combos;
   List<OrderModel> get orders => _orders;
   SalesAnalytics? get salesAnalytics => _salesAnalytics;
+  List<NotificationModel> get notifications => _notifications;
+  int get unreadNotificationCount => _unreadNotificationCount;
 
   // Filters
   String _orderStatusFilter = 'ALL';
@@ -60,6 +68,7 @@ class PartnerProvider with ChangeNotifier {
   bool _isLoadingMenu = false;
   bool _isLoadingCombos = false;
   bool _isLoadingAnalytics = false;
+  bool _isLoadingNotifications = false;
   bool _isSaving = false;
 
   bool get isLoading => _isLoading;
@@ -67,6 +76,7 @@ class PartnerProvider with ChangeNotifier {
   bool get isLoadingMenu => _isLoadingMenu;
   bool get isLoadingCombos => _isLoadingCombos;
   bool get isLoadingAnalytics => _isLoadingAnalytics;
+  bool get isLoadingNotifications => _isLoadingNotifications;
   bool get isSaving => _isSaving;
 
   // Error Messages
@@ -163,6 +173,8 @@ class PartnerProvider with ChangeNotifier {
     _dishes.clear();
     _combos.clear();
     _orders.clear();
+    _notifications.clear();
+    _unreadNotificationCount = 0;
     _salesAnalytics = null;
     notifyListeners();
   }
@@ -243,10 +255,54 @@ class PartnerProvider with ChangeNotifier {
       fetchCombos(),
       fetchOrders(),
       fetchSalesAnalytics(),
+      fetchNotifications(),
     ]);
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  // --- Notifications ---
+  Future<void> fetchNotifications() async {
+    _isLoadingNotifications = true;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait([
+        _apiService.fetchNotifications(_activeRestaurantId, token: _accessToken),
+        _apiService.fetchUnreadNotificationCount(_activeRestaurantId, token: _accessToken),
+      ]);
+
+      _notifications = results[0] as List<NotificationModel>;
+      _unreadNotificationCount = results[1] as int;
+    } catch (_) {
+    } finally {
+      _isLoadingNotifications = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markNotificationAsRead(String notificationId) async {
+    final idx = _notifications.indexWhere((n) => n.id == notificationId);
+    if (idx != -1 && !_notifications[idx].read) {
+      _notifications[idx] = _notifications[idx].copyWith(read: true);
+      if (_unreadNotificationCount > 0) _unreadNotificationCount--;
+      notifyListeners();
+    }
+
+    try {
+      await _apiService.markNotificationAsRead(notificationId, token: _accessToken);
+    } catch (_) {}
+  }
+
+  Future<void> markAllNotificationsAsRead() async {
+    _notifications = _notifications.map((n) => n.copyWith(read: true)).toList();
+    _unreadNotificationCount = 0;
+    notifyListeners();
+
+    try {
+      await _apiService.markAllNotificationsAsRead(_activeRestaurantId, token: _accessToken);
+    } catch (_) {}
   }
 
   // --- Categories & Dishes ---
@@ -429,7 +485,7 @@ class PartnerProvider with ChangeNotifier {
     }
   }
 
-  // Toggle Dish Availability
+  // Toggle Dish Availability via PATCH endpoint
   Future<void> toggleDishAvailability(Dish dish) async {
     final updatedAvailability = !dish.available;
     final index = _dishes.indexWhere((d) => d.id == dish.id);
@@ -439,13 +495,12 @@ class PartnerProvider with ChangeNotifier {
     }
 
     try {
-      await _apiService.updateDish(_activeRestaurantId, dish.id, {
-        'name': dish.name,
-        'categoryId': dish.categoryId,
-        'price': dish.price,
-        'isVeg': dish.isVeg,
-        'available': updatedAvailability,
-      }, token: _accessToken);
+      await _apiService.updateDishAvailability(
+        _activeRestaurantId,
+        dish.id,
+        updatedAvailability,
+        token: _accessToken,
+      );
     } catch (_) {
       if (index != -1) {
         _dishes[index] = dish;
@@ -558,7 +613,51 @@ class PartnerProvider with ChangeNotifier {
     }
   }
 
-  // --- Orders ---
+  // --- Orders & Real-time Live Polling Stream ---
+  Timer? _livePollingTimer;
+  void Function(OrderModel)? _onNewOrderCallback;
+
+  void startLiveOrderStream(void Function(OrderModel) onNewOrder) {
+    _onNewOrderCallback = onNewOrder;
+    _livePollingTimer?.cancel();
+    _livePollingTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
+      await _pollForNewOrdersAndNotifications();
+    });
+  }
+
+  void stopLiveOrderStream() {
+    _livePollingTimer?.cancel();
+    _livePollingTimer = null;
+    _onNewOrderCallback = null;
+  }
+
+  Future<void> _pollForNewOrdersAndNotifications() async {
+    if (!_isLoggedIn || _activeRestaurantId.isEmpty) return;
+
+    try {
+      final latestOrders = await _apiService.fetchOrders(_activeRestaurantId, status: _orderStatusFilter, token: _accessToken);
+      final unreadCount = await _apiService.fetchUnreadNotificationCount(_activeRestaurantId, token: _accessToken);
+
+      _unreadNotificationCount = unreadCount;
+
+      // Detect if a new PLACED order arrived that wasn't in previous _orders
+      for (final order in latestOrders) {
+        final isNewStatus = (order.status.toUpperCase() == 'PLACED' || order.status.toUpperCase() == 'NEW');
+        final existsInPrevious = _orders.any((oldO) => oldO.orderId == order.orderId);
+
+        if (isNewStatus && !existsInPrevious) {
+          if (_onNewOrderCallback != null) {
+            _onNewOrderCallback!(order);
+          }
+          break;
+        }
+      }
+
+      _orders = latestOrders;
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> fetchOrders() async {
     _isLoadingOrders = true;
     notifyListeners();

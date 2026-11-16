@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/order.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
@@ -17,6 +18,16 @@ class LiveOrdersTab extends StatelessWidget {
     {'label': 'With Admin ⏳', 'value': 'ASSIGNED_TO_ADMIN'},
     {'label': 'Delivered 🏁', 'value': 'DELIVERED'},
   ];
+
+  Future<void> _makePhoneCall(String phoneNumber) async {
+    final Uri launchUri = Uri(
+      scheme: 'tel',
+      path: phoneNumber.trim(),
+    );
+    try {
+      await launchUrl(launchUri);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +130,7 @@ class LiveOrdersTab extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryOrange.withOpacity(0.15),
+                          color: AppColors.primaryOrange.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(Icons.receipt_outlined, color: AppColors.primaryOrange, size: 18),
@@ -161,11 +172,22 @@ class LiveOrdersTab extends StatelessWidget {
                         order.customerName,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                       ),
-                      if (order.customerPhone != null)
-                        Text(
-                          order.customerPhone!,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      if (order.customerPhone != null && order.customerPhone!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        GestureDetector(
+                          onTap: () => _makePhoneCall(order.customerPhone!),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.phone, size: 12, color: AppColors.primaryOrange),
+                              const SizedBox(width: 4),
+                              Text(
+                                order.customerPhone!,
+                                style: const TextStyle(fontSize: 12, color: AppColors.primaryOrange, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
                         ),
+                      ],
                       if (order.deliveryAddress != null) ...[
                         const SizedBox(height: 4),
                         Row(
@@ -186,6 +208,12 @@ class LiveOrdersTab extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (order.customerPhone != null && order.customerPhone!.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.phone_forwarded, color: AppColors.primaryOrange, size: 20),
+                    tooltip: 'Call Customer',
+                    onPressed: () => _makePhoneCall(order.customerPhone!),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -206,7 +234,7 @@ class LiveOrdersTab extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryOrange.withOpacity(0.2),
+                            color: AppColors.primaryOrange.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -246,8 +274,8 @@ class LiveOrdersTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: (order.paymentStatus?.toUpperCase() == 'PAID')
-                          ? Colors.green.withOpacity(0.2)
-                          : Colors.orange.withOpacity(0.2),
+                          ? Colors.green.withValues(alpha: 0.2)
+                          : Colors.orange.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -400,20 +428,33 @@ class LiveOrdersTab extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.green.shade400.withValues(alpha: 0.5)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '🚴 Delivery Partner: ${order.deliveryPartnerName ?? 'Assigned'}',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent, fontSize: 14),
-            ),
-            if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                '📞 Phone: ${order.deliveryPartnerPhone}',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '🚴 Delivery Partner: ${order.deliveryPartnerName ?? 'Assigned'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent, fontSize: 14),
+                  ),
+                  if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '📞 Phone: ${order.deliveryPartnerPhone}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
+            if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.phone_forwarded, color: Colors.greenAccent, size: 22),
+                tooltip: 'Call Delivery Boy',
+                onPressed: () => _makePhoneCall(order.deliveryPartnerPhone!),
+              ),
           ],
         ),
       );

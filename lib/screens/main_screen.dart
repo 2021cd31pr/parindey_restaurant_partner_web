@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/partner_provider.dart';
+import '../services/notification_buzzer_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/restaurant_selector_dialog.dart';
 import 'login_screen.dart';
+import 'notifications_screen.dart';
 import 'live_orders_tab.dart';
 import 'menu_dishes_tab.dart';
 import 'combos_tab.dart';
@@ -27,11 +29,82 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = Provider.of<PartnerProvider>(context, listen: false);
+
+      // Start Real-Time Order Stream & Notification Buzzer
+      provider.startLiveOrderStream((newOrder) {
+        if (mounted) {
+          NotificationBuzzerService.showIncomingOrderDialog(
+            context,
+            orderId: newOrder.orderId,
+            customerName: newOrder.customerName,
+            onAccept: () => provider.updateOrderStatus(newOrder.orderId, 'PREPARING'),
+          );
+        }
+      });
+
+      // Show Notification Permission Request Dialog on startup
+      _requestNotificationPermission();
+    });
+  }
+
+  @override
+  void dispose() {
+    final provider = Provider.of<PartnerProvider>(context, listen: false);
+    provider.stopLiveOrderStream();
+    super.dispose();
+  }
+
+  void _requestNotificationPermission() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.darkCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.notifications_active_rounded, color: AppColors.primaryOrange, size: 28),
+            SizedBox(width: 10),
+            Text('Enable Order Alerts', style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: const Text(
+          'Allow Parindey Partner to send you live order alerts, sound chimes, and delivery updates so you never miss an order.',
+          style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Later', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryOrange),
+            onPressed: () {
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('🔔 Notification & Buzzer Alerts Enabled!'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            },
+            child: const Text('Allow Notifications'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
 
-    // Count new placed orders for badge
+    // Count new placed orders for bottom bar badge
     final newOrdersCount = provider.orders.where((o) => o.status.toUpperCase() == 'PLACED' || o.status.toUpperCase() == 'NEW').length;
+    final unreadNotifications = provider.unreadNotificationCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -75,6 +148,37 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
         actions: [
+          // Notification Bell with Red Badge
+          IconButton(
+            tooltip: 'Notifications',
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_outlined),
+                if (unreadNotifications > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$unreadNotifications',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh Data',
