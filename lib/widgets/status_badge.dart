@@ -11,16 +11,26 @@ class StatusBadge extends StatelessWidget {
       case 'PLACED':
       case 'NEW':
         return AppColors.statusNew;
+      case 'ACCEPTED':
       case 'CONFIRMED':
-        return Colors.teal;
+        return Colors.blue;
       case 'PREPARING':
       case 'KITCHEN':
         return AppColors.statusPreparing;
+      case 'RIDER_ASSIGNED':
+      case 'ASSIGNED_TO_ADMIN':
+        return Colors.amber;
+      case 'OUT_FOR_PICKUP':
+        return Colors.orangeAccent;
+      case 'REACHED_RESTAURANT':
+        return Colors.deepOrangeAccent;
       case 'READY_FOR_PICKUP':
       case 'READY':
         return AppColors.statusReady;
       case 'OUT_FOR_DELIVERY':
         return AppColors.statusOut;
+      case 'ARRIVED_AT_CUSTOMER':
+        return Colors.tealAccent;
       case 'DELIVERED':
         return AppColors.statusDelivered;
       case 'CANCELLED':
@@ -33,19 +43,30 @@ class StatusBadge extends StatelessWidget {
   String _getReadableText(String status) {
     switch (status.toUpperCase()) {
       case 'PLACED':
-        return 'NEW ORDER';
+        return 'NEW ORDER 🔔';
+      case 'ACCEPTED':
+        return 'ACCEPTED 🍳';
       case 'CONFIRMED':
         return 'CONFIRMED';
       case 'PREPARING':
-        return 'IN KITCHEN';
+        return 'PREPARING 👨‍🍳';
+      case 'RIDER_ASSIGNED':
+      case 'ASSIGNED_TO_ADMIN':
+        return 'RIDER ASSIGNED 🛵';
+      case 'OUT_FOR_PICKUP':
+        return 'RIDER EN ROUTE 🚴';
+      case 'REACHED_RESTAURANT':
+        return 'RIDER ARRIVED 🏁';
       case 'READY_FOR_PICKUP':
-        return 'READY';
+        return 'READY 📦';
       case 'OUT_FOR_DELIVERY':
-        return 'ON THE WAY';
+        return 'OUT FOR DELIVERY 🛵';
+      case 'ARRIVED_AT_CUSTOMER':
+        return 'AT DOORSTEP 🚪';
       case 'DELIVERED':
-        return 'DELIVERED';
+        return 'DELIVERED 🟢';
       case 'CANCELLED':
-        return 'CANCELLED';
+        return 'CANCELLED ❌';
       default:
         return status.replaceAll('_', ' ');
     }
@@ -55,14 +76,23 @@ class StatusBadge extends StatelessWidget {
     switch (status.toUpperCase()) {
       case 'PLACED':
         return Icons.notifications_active_rounded;
+      case 'ACCEPTED':
       case 'CONFIRMED':
-        return Icons.check_circle_outline_rounded;
+        return Icons.soup_kitchen_rounded;
       case 'PREPARING':
         return Icons.restaurant_rounded;
+      case 'RIDER_ASSIGNED':
+      case 'ASSIGNED_TO_ADMIN':
+        return Icons.two_wheeler_rounded;
+      case 'OUT_FOR_PICKUP':
+      case 'REACHED_RESTAURANT':
+        return Icons.directions_bike_rounded;
       case 'READY_FOR_PICKUP':
         return Icons.takeout_dining_rounded;
       case 'OUT_FOR_DELIVERY':
         return Icons.delivery_dining_rounded;
+      case 'ARRIVED_AT_CUSTOMER':
+        return Icons.door_front_door_rounded;
       case 'DELIVERED':
         return Icons.task_alt_rounded;
       case 'CANCELLED':
@@ -78,9 +108,9 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.18),
+        color: color.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.5), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

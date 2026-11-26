@@ -6,6 +6,7 @@ import '../models/order.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/kitchen_countdown_timer.dart';
 
 class LiveOrdersTab extends StatelessWidget {
   const LiveOrdersTab({Key? key}) : super(key: key);
@@ -13,9 +14,9 @@ class LiveOrdersTab extends StatelessWidget {
   static const List<Map<String, String>> statusFilters = [
     {'label': 'All Orders', 'value': 'ALL'},
     {'label': 'New 🔔', 'value': 'PLACED'},
+    {'label': 'Accepted 🍳', 'value': 'ACCEPTED'},
     {'label': 'Preparing 👨‍🍳', 'value': 'PREPARING'},
     {'label': 'Ready 📦', 'value': 'READY_FOR_PICKUP'},
-    {'label': 'With Admin ⏳', 'value': 'ASSIGNED_TO_ADMIN'},
     {'label': 'Delivered 🏁', 'value': 'DELIVERED'},
   ];
 
@@ -113,6 +114,9 @@ class LiveOrdersTab extends StatelessWidget {
   }
 
   Widget _buildOrderCard(BuildContext context, OrderModel order, PartnerProvider provider, NumberFormat currencyFormatter) {
+    final status = order.status.toUpperCase();
+    final isPrepActive = status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT';
+
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
@@ -153,6 +157,12 @@ class LiveOrdersTab extends StatelessWidget {
               ],
             ),
             const Divider(height: 20, color: Colors.white12),
+
+            // Live Kitchen Countdown Timer for ACCEPTED or PREPARING orders
+            if (isPrepActive) ...[
+              KitchenCountdownTimer(order: order),
+              const SizedBox(height: 12),
+            ],
 
             // Customer Info
             Row(
@@ -338,88 +348,114 @@ class LiveOrdersTab extends StatelessWidget {
             flex: 2,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue.shade700,
+                backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 10),
               ),
-              icon: const Icon(Icons.soup_kitchen, size: 18),
-              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Accept & Prepare')),
-              onPressed: () => provider.updateOrderStatus(order.orderId, 'PREPARING'),
+              icon: const Icon(Icons.soup_kitchen_rounded, size: 18),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Accept Order')),
+              onPressed: () => provider.acceptOrder(order.orderId),
             ),
           ),
         ],
       );
-    } else if (status == 'PREPARING' || status == 'CONFIRMED') {
-      return SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.statusReady,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-          ),
-          icon: const Icon(Icons.takeout_dining_rounded, size: 18),
-          label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Mark Food as Ready')),
-          onPressed: () => provider.updateOrderStatus(order.orderId, 'READY_FOR_PICKUP'),
-        ),
-      );
-    } else if (status == 'READY_FOR_PICKUP') {
-      return SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange.shade800,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-          ),
-          icon: const Icon(Icons.send_to_mobile, size: 18),
-          label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Assign to Admin for Delivery')),
-          onPressed: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Assign to Admin?'),
-                content: const Text('This will notify the Master Admin to dispatch a delivery boy for this order.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryOrange),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Assign'),
-                  ),
-                ],
+    } else if (status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT') {
+      return Column(
+        children: [
+          if (status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT') ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade900.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.blue.shade400.withValues(alpha: 0.5)),
               ),
-            );
-
-            if (confirmed == true) {
-              provider.assignOrderToAdmin(order.orderId);
-            }
-          },
-        ),
-      );
-    } else if (status == 'ASSIGNED_TO_ADMIN') {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.amber.shade900.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.amber.shade400.withValues(alpha: 0.5)),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.hourglass_top, size: 18, color: Colors.amber),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Assigned to Admin (Waiting for Delivery Boy)',
-                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 13),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '🛵 Rider Assigned: ${order.deliveryPartnerName ?? 'Delivery Partner'}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.lightBlueAccent, fontSize: 13),
+                        ),
+                        if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
+                          Text(
+                            '📞 Phone: ${order.deliveryPartnerPhone}',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.phone_forwarded, color: Colors.lightBlueAccent, size: 20),
+                      onPressed: () => _makePhoneCall(order.deliveryPartnerPhone!),
+                    ),
+                ],
               ),
             ),
           ],
-        ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.statusReady,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+              icon: const Icon(Icons.takeout_dining_rounded, size: 18),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Mark Food Ready')),
+              onPressed: () => provider.updateOrderStatus(order.orderId, 'READY_FOR_PICKUP'),
+            ),
+          ),
+        ],
       );
-    } else if (status == 'OUT_FOR_DELIVERY') {
+    } else if (status == 'READY_FOR_PICKUP') {
+      return Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Colors.green.shade900.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.green.shade400.withValues(alpha: 0.5)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.takeout_dining_rounded, size: 18, color: Colors.greenAccent),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '📦 Food is packaged & ready on counter',
+                    style: TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.statusOut,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+              icon: const Icon(Icons.delivery_dining_rounded, size: 18),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Handover to Rider')),
+              onPressed: () => provider.updateOrderStatus(order.orderId, 'OUT_FOR_DELIVERY'),
+            ),
+          ),
+        ],
+      );
+    } else if (status == 'OUT_FOR_DELIVERY' || status == 'ARRIVED_AT_CUSTOMER') {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(10),
@@ -436,7 +472,7 @@ class LiveOrdersTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '🚴 Delivery Partner: ${order.deliveryPartnerName ?? 'Assigned'}',
+                    '🚴 Delivery Partner: ${order.deliveryPartnerName ?? 'En Route'}',
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent, fontSize: 14),
                   ),
                   if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty) ...[
@@ -474,7 +510,7 @@ class LiveOrdersTab extends StatelessWidget {
             Icon(Icons.check_circle, size: 16, color: Colors.greenAccent),
             SizedBox(width: 6),
             Text(
-              '🟢 Delivered',
+              '🟢 Delivered & Completed',
               style: TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ],
@@ -489,9 +525,9 @@ class LiveOrdersTab extends StatelessWidget {
           color: AppColors.darkSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(
+        child: const Text(
           'Order Cancelled ❌',
-          style: const TextStyle(fontSize: 12, color: Colors.white54, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 12, color: Colors.white54, fontWeight: FontWeight.bold),
         ),
       );
     }

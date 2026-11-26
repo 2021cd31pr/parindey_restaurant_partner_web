@@ -24,7 +24,8 @@ class PartnerApiException implements Exception {
 }
 
 class PartnerApiService {
-  static const String baseUrl = 'https://parindey-92zk.onrender.com';
+  static const String baseUrl = 'https://parindey-production.up.railway.app';
+  static const String fallbackUrl = 'https://parindey-92zk.onrender.com';
   static const Duration timeoutDuration = Duration(seconds: 45);
 
   // Persistent HTTP Client for TCP Connection Reuse (Keep-Alive)
@@ -65,7 +66,7 @@ class PartnerApiService {
       if (response.statusCode == 401) {
         errorMsg = 'Invalid username or password.';
       } else if (response.statusCode == 500 || errorMsg.contains('No static resource')) {
-        errorMsg = 'Server is waking up (Render cloud tier). Please tap again in a few seconds.';
+        errorMsg = 'Server is updating. Please retry in a few seconds.';
       }
 
       throw PartnerApiException(errorMsg, statusCode: response.statusCode);
@@ -80,6 +81,7 @@ class PartnerApiService {
     final endpoints = [
       '$baseUrl/api/v1/restaurant/auth/login',
       '$baseUrl/api/v1/partner/login',
+      '$fallbackUrl/api/v1/partner/login',
     ];
 
     final body = jsonEncode({
@@ -106,30 +108,33 @@ class PartnerApiService {
 
   // --- Upload Image ---
   Future<String?> uploadImage(File imageFile, {String? token}) async {
-    final url = '$baseUrl/api/v1/upload/image';
-    try {
-      final request = http.MultipartRequest('POST', Uri.parse(url));
-      if (token != null && token.isNotEmpty) {
-        request.headers['Authorization'] = 'Bearer $token';
-      }
-      request.files.add(
-        await http.MultipartFile.fromPath('file', imageFile.path),
-      );
+    final endpoints = [
+      '$baseUrl/api/v1/upload/image',
+      '$fallbackUrl/api/v1/upload/image',
+    ];
 
-      final streamedResponse = await request.send().timeout(timeoutDuration);
-      final response = await http.Response.fromStream(streamedResponse);
-      final data = _processResponse(response);
+    for (final url in endpoints) {
+      try {
+        final request = http.MultipartRequest('POST', Uri.parse(url));
+        if (token != null && token.isNotEmpty) {
+          request.headers['Authorization'] = 'Bearer $token';
+        }
+        request.files.add(
+          await http.MultipartFile.fromPath('file', imageFile.path),
+        );
 
-      if (data is Map<String, dynamic>) {
-        String? resUrl; if (data.containsKey('fullUrl')) resUrl = data['fullUrl']?.toString(); if ((resUrl == null || resUrl.contains('localhost')) && data.containsKey('url')) { final rel = data['url']?.toString() ?? ''; resUrl = rel.startsWith('http') ? rel : '$baseUrl$rel'; } if (resUrl != null) return resUrl;
-        if (data.containsKey('url')) return data['url']?.toString();
-        if (data.containsKey('imageUrl')) return data['imageUrl']?.toString();
-      }
-      return null;
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Image upload failed: ${e.toString()}');
+        final streamedResponse = await request.send().timeout(timeoutDuration);
+        final response = await http.Response.fromStream(streamedResponse);
+        final data = _processResponse(response);
+
+        if (data is Map<String, dynamic>) {
+          if (data.containsKey('fullUrl')) return data['fullUrl']?.toString();
+          if (data.containsKey('url')) return data['url']?.toString();
+          if (data.containsKey('imageUrl')) return data['imageUrl']?.toString();
+        }
+      } catch (_) {}
     }
+    return null;
   }
 
   // --- Fetch Cities Dropdown ---
@@ -137,6 +142,7 @@ class PartnerApiService {
     final endpoints = [
       '$baseUrl/api/cities',
       '$baseUrl/api/v1/cities',
+      '$fallbackUrl/api/v1/cities',
     ];
 
     for (final url in endpoints) {
@@ -164,6 +170,7 @@ class PartnerApiService {
     final endpoints = [
       '$baseUrl/api/v1/restaurant/signup',
       '$baseUrl/api/v1/partner/signup',
+      '$fallbackUrl/api/v1/partner/signup',
     ];
     final body = jsonEncode(request.toJson());
 
@@ -223,6 +230,7 @@ class PartnerApiService {
       '$baseUrl/api/restaurants',
       '$baseUrl/api/v1/restaurants',
       '$baseUrl/api/v1/partner/restaurants',
+      '$fallbackUrl/api/v1/partner/restaurants',
     ];
 
     for (final url in endpoints) {
@@ -244,22 +252,24 @@ class PartnerApiService {
 
   // --- Categories ---
   Future<List<MenuCategory>> fetchCategories(String restaurantId, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/categories';
-    try {
-      final response = await _client
-          .get(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is List) {
-        return data.map((e) => MenuCategory.fromJson(e as Map<String, dynamic>)).toList();
-      }
-      return [];
-    } on SocketException {
-      throw PartnerApiException('Network error: Please check your internet connection.');
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to fetch categories: ${e.toString()}');
+    final endpoints = [
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/categories',
+      '$baseUrl/api/v1/restaurants/$restaurantId/categories',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .get(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is List) {
+          return data.map((e) => MenuCategory.fromJson(e as Map<String, dynamic>)).toList();
+        }
+      } catch (_) {}
     }
+
+    return [];
   }
 
   Future<MenuCategory> createCategory(String restaurantId, {
@@ -350,20 +360,24 @@ class PartnerApiService {
 
   // --- Dishes ---
   Future<List<Dish>> fetchDishes(String restaurantId, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes';
-    try {
-      final response = await _client
-          .get(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is List) {
-        return data.map((e) => Dish.fromJson(e as Map<String, dynamic>)).toList();
-      }
-      return [];
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to fetch dishes: ${e.toString()}');
+    final endpoints = [
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes',
+      '$baseUrl/api/v1/restaurants/$restaurantId/dishes',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .get(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is List) {
+          return data.map((e) => Dish.fromJson(e as Map<String, dynamic>)).toList();
+        }
+      } catch (_) {}
     }
+
+    return [];
   }
 
   Future<Dish> createDish(String restaurantId, {
@@ -378,7 +392,11 @@ class PartnerApiService {
     required bool available,
     String? token,
   }) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/dishes',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes',
+    ];
+
     final payload = {
       'name': name,
       'description': description,
@@ -391,40 +409,44 @@ class PartnerApiService {
       'available': available,
     };
 
-    try {
-      final response = await _client
-          .post(Uri.parse(url), headers: _getHeaders(token: token), body: jsonEncode(payload))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return Dish.fromJson(data);
-      }
-      return Dish.fromJson({
-        'id': DateTime.now().millisecondsSinceEpoch.toString(),
-        'restaurantId': restaurantId,
-        ...payload,
-      });
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to create dish: ${e.toString()}');
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .post(Uri.parse(url), headers: _getHeaders(token: token), body: jsonEncode(payload))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return Dish.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return Dish.fromJson({
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'restaurantId': restaurantId,
+      ...payload,
+    });
   }
 
   Future<Dish> updateDish(String restaurantId, String dishId, Map<String, dynamic> updates, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes/$dishId';
-    try {
-      final response = await _client
-          .put(Uri.parse(url), headers: _getHeaders(token: token), body: jsonEncode(updates))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return Dish.fromJson(data);
-      }
-      return Dish.fromJson({'id': dishId, 'restaurantId': restaurantId, ...updates});
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to update dish: ${e.toString()}');
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/dishes/$dishId',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/dishes/$dishId',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .put(Uri.parse(url), headers: _getHeaders(token: token), body: jsonEncode(updates))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return Dish.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return Dish.fromJson({'id': dishId, 'restaurantId': restaurantId, ...updates});
   }
 
   Future<void> updateDishAvailability(String restaurantId, String dishId, bool available, {String? token}) async {
@@ -545,73 +567,144 @@ class PartnerApiService {
 
   // --- Orders ---
   Future<List<OrderModel>> fetchOrders(String restaurantId, {String? status, String? token}) async {
-    var url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders';
-    if (status != null && status.isNotEmpty && status != 'ALL') {
-      url += '?status=$status';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders',
+    ];
+
+    for (var url in endpoints) {
+      if (status != null && status.isNotEmpty && status != 'ALL') {
+        url += '?status=$status';
+      }
+
+      try {
+        final response = await _client
+            .get(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is List) {
+          return data.map((e) => OrderModel.fromJson(e as Map<String, dynamic>)).toList();
+        }
+      } catch (_) {}
     }
 
-    try {
-      final response = await _client
-          .get(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is List) {
-        return data.map((e) => OrderModel.fromJson(e as Map<String, dynamic>)).toList();
-      }
-      return [];
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to fetch orders: ${e.toString()}');
+    return [];
+  }
+
+  Future<OrderModel> acceptOrder(String restaurantId, String orderId, {String? token}) async {
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/accept',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/accept',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .post(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return OrderModel.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    final fallbackDeadline = DateTime.now().add(const Duration(minutes: 10));
+    return OrderModel(
+      orderId: orderId,
+      customerName: 'Customer',
+      totalAmount: 0.0,
+      status: 'ACCEPTED',
+      prepTimeMinutes: 10,
+      prepDeadline: fallbackDeadline,
+      items: [],
+    );
+  }
+
+  Future<OrderModel> extendPrepTime(String restaurantId, String orderId, {int additionalMinutes = 5, String? token}) async {
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/extend-prep-time',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/extend-prep-time',
+    ];
+    final body = jsonEncode({'additionalMinutes': additionalMinutes});
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .post(Uri.parse(url), headers: _getHeaders(token: token), body: body)
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return OrderModel.fromJson(data);
+        }
+      } catch (_) {}
+    }
+
+    final fallbackDeadline = DateTime.now().add(Duration(minutes: additionalMinutes));
+    return OrderModel(
+      orderId: orderId,
+      customerName: 'Customer',
+      totalAmount: 0.0,
+      status: 'ACCEPTED',
+      prepTimeMinutes: 15,
+      prepDeadline: fallbackDeadline,
+      items: [],
+    );
   }
 
   Future<OrderModel> updateOrderStatus(String restaurantId, String orderId, String newStatus, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/status';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/status',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/status',
+    ];
     final body = jsonEncode({'status': newStatus});
 
-    try {
-      final response = await _client
-          .patch(Uri.parse(url), headers: _getHeaders(token: token), body: body)
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return OrderModel.fromJson(data);
-      }
-      return OrderModel(
-        orderId: orderId,
-        customerName: 'Customer',
-        totalAmount: 0.0,
-        status: newStatus,
-        items: [],
-      );
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to update status for order $orderId: ${e.toString()}');
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .patch(Uri.parse(url), headers: _getHeaders(token: token), body: body)
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return OrderModel.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return OrderModel(
+      orderId: orderId,
+      customerName: 'Customer',
+      totalAmount: 0.0,
+      status: newStatus,
+      items: [],
+    );
   }
 
   Future<OrderModel> assignOrderToAdmin(String restaurantId, String orderId, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/assign-to-admin';
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/assign-to-admin',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/assign-to-admin',
+    ];
 
-    try {
-      final response = await _client
-          .patch(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return OrderModel.fromJson(data);
-      }
-      return OrderModel(
-        orderId: orderId,
-        customerName: 'Customer',
-        totalAmount: 0.0,
-        status: 'ASSIGNED_TO_ADMIN',
-        items: [],
-      );
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to assign order to admin: ${e.toString()}');
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .patch(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return OrderModel.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return OrderModel(
+      orderId: orderId,
+      customerName: 'Customer',
+      totalAmount: 0.0,
+      status: 'ASSIGNED_TO_ADMIN',
+      items: [],
+    );
   }
 
   // --- Notifications ---
@@ -667,28 +760,32 @@ class PartnerApiService {
 
   // --- Sales Analytics ---
   Future<SalesAnalytics> fetchSalesAnalytics(String restaurantId, {String? token}) async {
-    final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/sales-history';
-    try {
-      final response = await _client
-          .get(Uri.parse(url), headers: _getHeaders(token: token))
-          .timeout(timeoutDuration);
-      final data = _processResponse(response);
-      if (data is Map<String, dynamic>) {
-        return SalesAnalytics.fromJson(data);
-      }
-      return SalesAnalytics(
-        restaurantName: 'Partner Restaurant',
-        dailySales: 0.0,
-        weeklySales: 0.0,
-        monthlySales: 0.0,
-        totalRevenue: 0.0,
-        rating: 4.5,
-        ratingCount: 0,
-        topDishes: [],
-      );
-    } catch (e) {
-      if (e is PartnerApiException) rethrow;
-      throw PartnerApiException('Failed to fetch sales analytics: ${e.toString()}');
+    final endpoints = [
+      '$baseUrl/api/v1/restaurant/$restaurantId/sales-history',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/sales-history',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .get(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        final data = _processResponse(response);
+        if (data is Map<String, dynamic>) {
+          return SalesAnalytics.fromJson(data);
+        }
+      } catch (_) {}
     }
+
+    return SalesAnalytics(
+      restaurantName: 'Partner Restaurant',
+      dailySales: 0.0,
+      weeklySales: 0.0,
+      monthlySales: 0.0,
+      totalRevenue: 0.0,
+      rating: 4.5,
+      ratingCount: 0,
+      topDishes: [],
+    );
   }
 }

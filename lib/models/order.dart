@@ -48,12 +48,16 @@ class OrderModel {
   final String? customerPhone;
   final String? deliveryAddress;
   final double totalAmount;
-  final String status; // PLACED, CONFIRMED, PREPARING, ASSIGNED_TO_ADMIN, READY_FOR_PICKUP, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
+  final String status;
   final String? paymentMethod;
   final String? paymentStatus;
   final String? createdAt;
+  final String? deliveryPartnerId;
   final String? deliveryPartnerName;
   final String? deliveryPartnerPhone;
+  final int prepTimeMinutes;
+  final DateTime? prepDeadline;
+  final int prepExtensionsCount;
   final List<OrderItem> items;
 
   OrderModel({
@@ -66,8 +70,12 @@ class OrderModel {
     this.paymentMethod,
     this.paymentStatus,
     this.createdAt,
+    this.deliveryPartnerId,
     this.deliveryPartnerName,
     this.deliveryPartnerPhone,
+    this.prepTimeMinutes = 10,
+    this.prepDeadline,
+    this.prepExtensionsCount = 0,
     required this.items,
   });
 
@@ -76,6 +84,13 @@ class OrderModel {
     List<OrderItem> itemList = [];
     if (rawItems is List) {
       itemList = rawItems.map((e) => OrderItem.fromJson(e as Map<String, dynamic>)).toList();
+    }
+
+    DateTime? parsedDeadline;
+    if (json['prepDeadline'] != null && json['prepDeadline'].toString().isNotEmpty) {
+      parsedDeadline = DateTime.tryParse(json['prepDeadline'].toString());
+    } else if (json['prep_deadline'] != null && json['prep_deadline'].toString().isNotEmpty) {
+      parsedDeadline = DateTime.tryParse(json['prep_deadline'].toString());
     }
 
     return OrderModel(
@@ -90,8 +105,12 @@ class OrderModel {
       paymentMethod: json['paymentMethod']?.toString(),
       paymentStatus: json['paymentStatus']?.toString(),
       createdAt: json['createdAt']?.toString() ?? json['created_at']?.toString(),
+      deliveryPartnerId: json['deliveryPartnerId']?.toString() ?? json['deliveryBoyId']?.toString(),
       deliveryPartnerName: json['deliveryPartnerName']?.toString() ?? json['deliveryBoyName']?.toString() ?? json['riderName']?.toString(),
       deliveryPartnerPhone: json['deliveryPartnerPhone']?.toString() ?? json['deliveryBoyPhone']?.toString() ?? json['riderPhone']?.toString(),
+      prepTimeMinutes: (json['prepTimeMinutes'] is num) ? (json['prepTimeMinutes'] as num).toInt() : 10,
+      prepDeadline: parsedDeadline,
+      prepExtensionsCount: (json['prepExtensionsCount'] is num) ? (json['prepExtensionsCount'] as num).toInt() : 0,
       items: itemList,
     );
   }
@@ -107,8 +126,12 @@ class OrderModel {
       if (paymentMethod != null) 'paymentMethod': paymentMethod,
       if (paymentStatus != null) 'paymentStatus': paymentStatus,
       if (createdAt != null) 'createdAt': createdAt,
+      if (deliveryPartnerId != null) 'deliveryPartnerId': deliveryPartnerId,
       if (deliveryPartnerName != null) 'deliveryPartnerName': deliveryPartnerName,
       if (deliveryPartnerPhone != null) 'deliveryPartnerPhone': deliveryPartnerPhone,
+      'prepTimeMinutes': prepTimeMinutes,
+      if (prepDeadline != null) 'prepDeadline': prepDeadline!.toIso8601String(),
+      'prepExtensionsCount': prepExtensionsCount,
       'items': items.map((i) => i.toJson()).toList(),
     };
   }
@@ -123,8 +146,12 @@ class OrderModel {
     String? paymentMethod,
     String? paymentStatus,
     String? createdAt,
+    String? deliveryPartnerId,
     String? deliveryPartnerName,
     String? deliveryPartnerPhone,
+    int? prepTimeMinutes,
+    DateTime? prepDeadline,
+    int? prepExtensionsCount,
     List<OrderItem>? items,
   }) {
     return OrderModel(
@@ -137,8 +164,12 @@ class OrderModel {
       paymentMethod: paymentMethod ?? this.paymentMethod,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       createdAt: createdAt ?? this.createdAt,
+      deliveryPartnerId: deliveryPartnerId ?? this.deliveryPartnerId,
       deliveryPartnerName: deliveryPartnerName ?? this.deliveryPartnerName,
       deliveryPartnerPhone: deliveryPartnerPhone ?? this.deliveryPartnerPhone,
+      prepTimeMinutes: prepTimeMinutes ?? this.prepTimeMinutes,
+      prepDeadline: prepDeadline ?? this.prepDeadline,
+      prepExtensionsCount: prepExtensionsCount ?? this.prepExtensionsCount,
       items: items ?? this.items,
     );
   }

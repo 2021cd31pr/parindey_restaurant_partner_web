@@ -677,6 +677,66 @@ class PartnerProvider with ChangeNotifier {
     }
   }
 
+  Future<bool> acceptOrder(String orderId) async {
+    final idx = _orders.indexWhere((o) => o.orderId == orderId);
+    final previousOrder = idx != -1 ? _orders[idx] : null;
+
+    final fallbackDeadline = DateTime.now().add(const Duration(minutes: 10));
+    if (idx != -1) {
+      _orders[idx] = _orders[idx].copyWith(
+        status: 'ACCEPTED',
+        prepTimeMinutes: 10,
+        prepDeadline: fallbackDeadline,
+      );
+      notifyListeners();
+    }
+
+    try {
+      final updated = await _apiService.acceptOrder(_activeRestaurantId, orderId, token: _accessToken);
+      if (idx != -1) {
+        _orders[idx] = updated;
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      if (idx != -1 && previousOrder != null) {
+        _orders[idx] = previousOrder;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  Future<bool> extendPrepTime(String orderId, {int additionalMinutes = 5}) async {
+    final idx = _orders.indexWhere((o) => o.orderId == orderId);
+    final previousOrder = idx != -1 ? _orders[idx] : null;
+
+    if (idx != -1) {
+      final currentDeadline = _orders[idx].prepDeadline ?? DateTime.now();
+      final newDeadline = currentDeadline.add(Duration(minutes: additionalMinutes));
+      _orders[idx] = _orders[idx].copyWith(
+        prepDeadline: newDeadline,
+        prepExtensionsCount: _orders[idx].prepExtensionsCount + 1,
+      );
+      notifyListeners();
+    }
+
+    try {
+      final updated = await _apiService.extendPrepTime(_activeRestaurantId, orderId, additionalMinutes: additionalMinutes, token: _accessToken);
+      if (idx != -1) {
+        _orders[idx] = updated;
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      if (idx != -1 && previousOrder != null) {
+        _orders[idx] = previousOrder;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
   Future<bool> updateOrderStatus(String orderId, String nextStatus) async {
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
