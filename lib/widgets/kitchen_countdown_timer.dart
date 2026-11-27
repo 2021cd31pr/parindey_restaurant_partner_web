@@ -36,8 +36,12 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
   }
 
   void _calculateRemaining() {
+    final startTime = widget.order.createdAt != null && widget.order.createdAt!.isNotEmpty
+        ? (DateTime.tryParse(widget.order.createdAt!)?.toLocal() ?? DateTime.now())
+        : DateTime.now();
+
     final deadline = (widget.order.prepEndsAt ?? widget.order.prepDeadline)?.toLocal() ??
-        DateTime.now().add(Duration(minutes: widget.order.prepTimeMinutes));
+        startTime.add(Duration(minutes: widget.order.prepTimeMinutes > 0 ? widget.order.prepTimeMinutes : 10));
 
     final diff = deadline.difference(DateTime.now());
     setState(() {

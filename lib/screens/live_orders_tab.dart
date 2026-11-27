@@ -115,7 +115,7 @@ class LiveOrdersTab extends StatelessWidget {
 
   Widget _buildOrderCard(BuildContext context, OrderModel order, PartnerProvider provider, NumberFormat currencyFormatter) {
     final status = order.status.toUpperCase();
-    final isPrepActive = status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT';
+    final isPrepActive = status == 'PLACED' || status == 'NEW' || status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
