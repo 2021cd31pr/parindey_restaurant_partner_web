@@ -613,14 +613,28 @@ class PartnerProvider with ChangeNotifier {
     }
   }
 
-  // --- Orders & Real-time Live Polling Stream ---
+  // --- Orders & Real-time Live Polling & SSE Stream ---
   Timer? _livePollingTimer;
+  StreamSubscription<Map<String, dynamic>>? _sseSubscription;
   void Function(OrderModel)? _onNewOrderCallback;
 
   void startLiveOrderStream(void Function(OrderModel) onNewOrder) {
     _onNewOrderCallback = onNewOrder;
     _livePollingTimer?.cancel();
-    _livePollingTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
+    _sseSubscription?.cancel();
+
+    // 1. Listen to Real-Time SSE Event Stream
+    try {
+      _sseSubscription = _apiService
+          .connectNotificationStream(_activeRestaurantId, token: _accessToken)
+          .listen((event) {
+        fetchOrders();
+        fetchNotifications();
+      });
+    } catch (_) {}
+
+    // 2. Safety Fallback: Background Polling every 8 seconds
+    _livePollingTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
       await _pollForNewOrdersAndNotifications();
     });
   }
@@ -628,6 +642,8 @@ class PartnerProvider with ChangeNotifier {
   void stopLiveOrderStream() {
     _livePollingTimer?.cancel();
     _livePollingTimer = null;
+    _sseSubscription?.cancel();
+    _sseSubscription = null;
     _onNewOrderCallback = null;
   }
 
@@ -686,7 +702,7 @@ class PartnerProvider with ChangeNotifier {
       _orders[idx] = _orders[idx].copyWith(
         status: 'ACCEPTED',
         prepTimeMinutes: 10,
-        prepDeadline: fallbackDeadline,
+        prepEndsAt: fallbackDeadline,
       );
       notifyListeners();
     }
@@ -712,11 +728,11 @@ class PartnerProvider with ChangeNotifier {
     final previousOrder = idx != -1 ? _orders[idx] : null;
 
     if (idx != -1) {
-      final currentDeadline = _orders[idx].prepDeadline ?? DateTime.now();
+      final currentDeadline = _orders[idx].prepEndsAt ?? DateTime.now();
       final newDeadline = currentDeadline.add(Duration(minutes: additionalMinutes));
       _orders[idx] = _orders[idx].copyWith(
-        prepDeadline: newDeadline,
-        prepExtensionsCount: _orders[idx].prepExtensionsCount + 1,
+        prepEndsAt: newDeadline,
+        prepExtendedCount: _orders[idx].prepExtendedCount + 1,
       );
       notifyListeners();
     }

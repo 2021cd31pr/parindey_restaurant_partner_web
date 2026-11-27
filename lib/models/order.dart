@@ -56,8 +56,9 @@ class OrderModel {
   final String? deliveryPartnerName;
   final String? deliveryPartnerPhone;
   final int prepTimeMinutes;
-  final DateTime? prepDeadline;
-  final int prepExtensionsCount;
+  final DateTime? prepEndsAt;
+  final int prepExtendedCount;
+  final int? remainingPrepSeconds;
   final List<OrderItem> items;
 
   OrderModel({
@@ -74,10 +75,14 @@ class OrderModel {
     this.deliveryPartnerName,
     this.deliveryPartnerPhone,
     this.prepTimeMinutes = 10,
-    this.prepDeadline,
-    this.prepExtensionsCount = 0,
+    this.prepEndsAt,
+    this.prepExtendedCount = 0,
+    this.remainingPrepSeconds,
     required this.items,
   });
+
+  DateTime? get prepDeadline => prepEndsAt;
+  int get prepExtensionsCount => prepExtendedCount;
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     var rawItems = json['items'];
@@ -86,12 +91,23 @@ class OrderModel {
       itemList = rawItems.map((e) => OrderItem.fromJson(e as Map<String, dynamic>)).toList();
     }
 
-    DateTime? parsedDeadline;
-    if (json['prepDeadline'] != null && json['prepDeadline'].toString().isNotEmpty) {
-      parsedDeadline = DateTime.tryParse(json['prepDeadline'].toString());
-    } else if (json['prep_deadline'] != null && json['prep_deadline'].toString().isNotEmpty) {
-      parsedDeadline = DateTime.tryParse(json['prep_deadline'].toString());
+    DateTime? parsedEndsAt;
+    final endsAtRaw = json['prepEndsAt'] ?? json['prep_ends_at'] ?? json['prepDeadline'] ?? json['prep_deadline'];
+    if (endsAtRaw != null && endsAtRaw.toString().isNotEmpty) {
+      parsedEndsAt = DateTime.tryParse(endsAtRaw.toString());
     }
+
+    final extCount = (json['prepExtendedCount'] is num)
+        ? (json['prepExtendedCount'] as num).toInt()
+        : ((json['prep_extended_count'] is num)
+            ? (json['prep_extended_count'] as num).toInt()
+            : ((json['prepExtensionsCount'] is num)
+                ? (json['prepExtensionsCount'] as num).toInt()
+                : 0));
+
+    final remSecs = (json['remainingPrepSeconds'] is num)
+        ? (json['remainingPrepSeconds'] as num).toInt()
+        : ((json['remaining_prep_seconds'] is num) ? (json['remaining_prep_seconds'] as num).toInt() : null);
 
     return OrderModel(
       orderId: json['orderId']?.toString() ?? json['id']?.toString() ?? '',
@@ -109,8 +125,9 @@ class OrderModel {
       deliveryPartnerName: json['deliveryPartnerName']?.toString() ?? json['deliveryBoyName']?.toString() ?? json['riderName']?.toString(),
       deliveryPartnerPhone: json['deliveryPartnerPhone']?.toString() ?? json['deliveryBoyPhone']?.toString() ?? json['riderPhone']?.toString(),
       prepTimeMinutes: (json['prepTimeMinutes'] is num) ? (json['prepTimeMinutes'] as num).toInt() : 10,
-      prepDeadline: parsedDeadline,
-      prepExtensionsCount: (json['prepExtensionsCount'] is num) ? (json['prepExtensionsCount'] as num).toInt() : 0,
+      prepEndsAt: parsedEndsAt,
+      prepExtendedCount: extCount,
+      remainingPrepSeconds: remSecs,
       items: itemList,
     );
   }
@@ -130,8 +147,9 @@ class OrderModel {
       if (deliveryPartnerName != null) 'deliveryPartnerName': deliveryPartnerName,
       if (deliveryPartnerPhone != null) 'deliveryPartnerPhone': deliveryPartnerPhone,
       'prepTimeMinutes': prepTimeMinutes,
-      if (prepDeadline != null) 'prepDeadline': prepDeadline!.toIso8601String(),
-      'prepExtensionsCount': prepExtensionsCount,
+      if (prepEndsAt != null) 'prepEndsAt': prepEndsAt!.toUtc().toIso8601String(),
+      'prepExtendedCount': prepExtendedCount,
+      if (remainingPrepSeconds != null) 'remainingPrepSeconds': remainingPrepSeconds,
       'items': items.map((i) => i.toJson()).toList(),
     };
   }
@@ -150,8 +168,9 @@ class OrderModel {
     String? deliveryPartnerName,
     String? deliveryPartnerPhone,
     int? prepTimeMinutes,
-    DateTime? prepDeadline,
-    int? prepExtensionsCount,
+    DateTime? prepEndsAt,
+    int? prepExtendedCount,
+    int? remainingPrepSeconds,
     List<OrderItem>? items,
   }) {
     return OrderModel(
@@ -168,8 +187,9 @@ class OrderModel {
       deliveryPartnerName: deliveryPartnerName ?? this.deliveryPartnerName,
       deliveryPartnerPhone: deliveryPartnerPhone ?? this.deliveryPartnerPhone,
       prepTimeMinutes: prepTimeMinutes ?? this.prepTimeMinutes,
-      prepDeadline: prepDeadline ?? this.prepDeadline,
-      prepExtensionsCount: prepExtensionsCount ?? this.prepExtensionsCount,
+      prepEndsAt: prepEndsAt ?? this.prepEndsAt,
+      prepExtendedCount: prepExtendedCount ?? this.prepExtendedCount,
+      remainingPrepSeconds: remainingPrepSeconds ?? this.remainingPrepSeconds,
       items: items ?? this.items,
     );
   }

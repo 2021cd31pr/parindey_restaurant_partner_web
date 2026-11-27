@@ -616,7 +616,7 @@ class PartnerApiService {
       totalAmount: 0.0,
       status: 'ACCEPTED',
       prepTimeMinutes: 10,
-      prepDeadline: fallbackDeadline,
+      prepEndsAt: fallbackDeadline,
       items: [],
     );
   }
@@ -647,7 +647,7 @@ class PartnerApiService {
       totalAmount: 0.0,
       status: 'ACCEPTED',
       prepTimeMinutes: 15,
-      prepDeadline: fallbackDeadline,
+      prepEndsAt: fallbackDeadline,
       items: [],
     );
   }
@@ -707,7 +707,35 @@ class PartnerApiService {
     );
   }
 
-  // --- Notifications ---
+  // --- Notifications & SSE Stream ---
+  Stream<Map<String, dynamic>> connectNotificationStream(String restaurantId, {String? token}) async* {
+    final url = '$baseUrl/api/v1/notifications/stream?recipientType=RESTAURANT&recipientId=$restaurantId';
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.headers['Accept'] = 'text/event-stream';
+
+      final response = await _client.send(request);
+      if (response.statusCode == 200) {
+        await for (final line in response.stream.toStringStream().transform(const LineSplitter())) {
+          if (line.startsWith('data:')) {
+            final dataStr = line.substring(5).trim();
+            if (dataStr.isNotEmpty) {
+              try {
+                final decoded = jsonDecode(dataStr);
+                if (decoded is Map<String, dynamic>) {
+                  yield decoded;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<int> fetchUnreadNotificationCount(String restaurantId, {String? token}) async {
     final url = '$baseUrl/api/v1/notifications/unread-count?recipientType=RESTAURANT&recipientId=$restaurantId';
     try {
