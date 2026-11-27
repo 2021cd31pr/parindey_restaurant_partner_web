@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/partner_provider.dart';
 import '../services/notification_buzzer_service.dart';
 import '../theme/app_theme.dart';
@@ -41,13 +42,13 @@ class _MainScreenState extends State<MainScreen> {
             context,
             orderId: newOrder.orderId,
             customerName: newOrder.customerName,
-            onAccept: () => provider.updateOrderStatus(newOrder.orderId, 'PREPARING'),
+            onAccept: () => provider.acceptOrder(newOrder.orderId),
           );
         }
       });
 
-      // Show Notification Permission Request Dialog on startup
-      _requestNotificationPermission();
+      // Check and request Notification Permission ONCE only
+      _checkAndRequestNotificationPermission();
     });
   }
 
@@ -58,7 +59,19 @@ class _MainScreenState extends State<MainScreen> {
     super.dispose();
   }
 
-  void _requestNotificationPermission() {
+  Future<void> _checkAndRequestNotificationPermission() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hasPrompted = prefs.getBool('key_has_prompted_notif_perm') ?? false;
+
+      if (!hasPrompted && mounted) {
+        await prefs.setBool('key_has_prompted_notif_perm', true);
+        _showNotificationPermissionDialog();
+      }
+    } catch (_) {}
+  }
+
+  void _showNotificationPermissionDialog() {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

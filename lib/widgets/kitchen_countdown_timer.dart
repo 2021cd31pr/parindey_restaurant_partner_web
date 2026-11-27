@@ -17,6 +17,7 @@ class KitchenCountdownTimer extends StatefulWidget {
 class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
   Timer? _timer;
   late int _remainingSeconds;
+  bool _isExtending = false;
 
   @override
   void initState() {
@@ -59,14 +60,33 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
     super.dispose();
   }
 
+  Future<void> _handleExtend() async {
+    if (_isExtending) return;
+    setState(() => _isExtending = true);
+
+    final provider = Provider.of<PartnerProvider>(context, listen: false);
+    final success = await provider.extendPrepTime(widget.order.orderId, additionalMinutes: 5);
+
+    if (mounted) {
+      setState(() => _isExtending = false);
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⏱️ Kitchen prep time extended by +5 mins!'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDelayed = _remainingSeconds <= 0;
     final absSecs = _remainingSeconds.abs();
     final minutes = (absSecs ~/ 60).toString().padLeft(2, '0');
     final seconds = (absSecs % 60).toString().padLeft(2, '0');
-
-    final provider = Provider.of<PartnerProvider>(context, listen: false);
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -132,7 +152,7 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
                 ],
               ),
 
-              // +5 Mins Extension Button
+              // +5 Mins Extension Button with Loading State
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryOrange,
@@ -140,23 +160,18 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                icon: const Icon(Icons.add_alarm_rounded, size: 14),
-                label: const Text(
-                  '+5 Mins',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                icon: _isExtending
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.add_alarm_rounded, size: 14),
+                label: Text(
+                  _isExtending ? 'Updating...' : '+5 Mins',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                 ),
-                onPressed: () async {
-                  final success = await provider.extendPrepTime(widget.order.orderId, additionalMinutes: 5);
-                  if (success && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('⏱️ Kitchen prep time extended by +5 mins!'),
-                        backgroundColor: Colors.green,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
+                onPressed: _isExtending ? null : _handleExtend,
               ),
             ],
           ),
