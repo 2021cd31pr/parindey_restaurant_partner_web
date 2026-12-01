@@ -1,16 +1,45 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
-import 'api_service.dart';
 import 'notification_buzzer_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     await Firebase.initializeApp();
+
+    final FlutterLocalNotificationsPlugin localPlugin = FlutterLocalNotificationsPlugin();
+
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    await localPlugin.initialize(
+      const InitializationSettings(android: initializationSettingsAndroid),
+    );
+
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'orders_channel',
+      'Order Updates',
+      channelDescription: 'High priority channel for order notifications and updates',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      color: Color(0xFFE23744),
+    );
+
+    final title = message.notification?.title ?? message.data['title'] ?? '🍽️ New Order Update';
+    final body = message.notification?.body ?? message.data['message'] ?? message.data['body'] ?? 'Your kitchen order status has updated.';
+
+    await localPlugin.show(
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      title,
+      body,
+      const NotificationDetails(android: androidDetails),
+    );
   } catch (_) {}
 }
 
