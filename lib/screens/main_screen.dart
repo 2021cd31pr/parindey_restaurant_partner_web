@@ -18,7 +18,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
 
   final List<Widget> _tabs = const [
@@ -31,10 +31,12 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<PartnerProvider>(context, listen: false);
 
-      // Start Real-Time Order Stream & Notification Buzzer silently
+      // Start App-Wide Real-Time SSE Stream & Order Listener
       provider.startLiveOrderStream((newOrder) {
         if (mounted) {
           NotificationBuzzerService.showIncomingOrderDialog(
@@ -49,7 +51,26 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final provider = Provider.of<PartnerProvider>(context, listen: false);
+      provider.refreshAll();
+      provider.startLiveOrderStream((newOrder) {
+        if (mounted) {
+          NotificationBuzzerService.showIncomingOrderDialog(
+            context,
+            orderId: newOrder.orderId,
+            customerName: newOrder.customerName,
+            onAccept: () => provider.acceptOrder(newOrder.orderId),
+          );
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final provider = Provider.of<PartnerProvider>(context, listen: false);
     provider.stopLiveOrderStream();
     super.dispose();

@@ -716,19 +716,40 @@ class PartnerApiService {
         request.headers['Authorization'] = 'Bearer $token';
       }
       request.headers['Accept'] = 'text/event-stream';
+      request.headers['Cache-Control'] = 'no-cache';
 
       final response = await _client.send(request);
       if (response.statusCode == 200) {
+        String currentEvent = 'NOTIFICATION';
+
         await for (final line in response.stream.toStringStream().transform(const LineSplitter())) {
-          if (line.startsWith('data:')) {
-            final dataStr = line.substring(5).trim();
-            if (dataStr.isNotEmpty) {
-              try {
-                final decoded = jsonDecode(dataStr);
-                if (decoded is Map<String, dynamic>) {
-                  yield decoded;
-                }
-              } catch (_) {}
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+
+          if (trimmed.startsWith('event:')) {
+            currentEvent = trimmed.substring(6).trim().toUpperCase();
+            continue;
+          }
+
+          if (trimmed.startsWith('data:')) {
+            final dataStr = trimmed.substring(5).trim();
+            if (dataStr.isEmpty || dataStr == 'ping' || dataStr == 'init' || currentEvent == 'PING' || currentEvent == 'INIT') {
+              continue; // Ignore heartbeat PING / INIT keep-alive
+            }
+
+            try {
+              final decoded = jsonDecode(dataStr);
+              if (decoded is Map<String, dynamic>) {
+                yield {
+                  'event': currentEvent,
+                  'data': decoded,
+                };
+              }
+            } catch (_) {
+              yield {
+                'event': currentEvent,
+                'data': {'message': dataStr},
+              };
             }
           }
         }

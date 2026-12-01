@@ -79,6 +79,12 @@ class PartnerProvider with ChangeNotifier {
   bool get isLoadingNotifications => _isLoadingNotifications;
   bool get isSaving => _isSaving;
 
+  // Real-time Stream & Backoff States
+  bool _isSseConnected = false;
+  int _reconnectDelaySeconds = 2;
+
+  bool get isSseConnected => _isSseConnected;
+
   // Error Messages
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -161,6 +167,7 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<void> logout() async {
+    stopLiveOrderStream();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
@@ -615,36 +622,96 @@ class PartnerProvider with ChangeNotifier {
 
   // --- Orders & Real-time Live Polling & SSE Stream ---
   Timer? _livePollingTimer;
+  Timer? _reconnectTimer;
   StreamSubscription<Map<String, dynamic>>? _sseSubscription;
   void Function(OrderModel)? _onNewOrderCallback;
 
   void startLiveOrderStream(void Function(OrderModel) onNewOrder) {
     _onNewOrderCallback = onNewOrder;
-    _livePollingTimer?.cancel();
-    _sseSubscription?.cancel();
+    stopLiveOrderStream();
 
-    // 1. Listen to Real-Time SSE Event Stream
+    _connectSseStream();
+
+    // Safety Fallback: Background Polling every 10 seconds
+    _livePollingTimer = Timer.periodic(const Duration(seconds: 10), (_) async {
+      await _pollForNewOrdersAndNotifications();
+    });
+  }
+
+  void _connectSseStream() {
+    if (!_isLoggedIn || _activeRestaurantId.isEmpty) return;
+
+    _sseSubscription?.cancel();
+    _reconnectTimer?.cancel();
+
     try {
       _sseSubscription = _apiService
           .connectNotificationStream(_activeRestaurantId, token: _accessToken)
-          .listen((event) {
-        fetchOrders();
-        fetchNotifications();
-      });
-    } catch (_) {}
+          .listen(
+        (event) {
+          _isSseConnected = true;
+          _reconnectDelaySeconds = 2; // Reset backoff delay on successful message
+          _handleSseEvent(event);
+        },
+        onError: (err) {
+          _isSseConnected = false;
+          _scheduleSseReconnect();
+        },
+        onDone: () {
+          _isSseConnected = false;
+          _scheduleSseReconnect();
+        },
+      );
+    } catch (_) {
+      _isSseConnected = false;
+      _scheduleSseReconnect();
+    }
+  }
 
-    // 2. Safety Fallback: Background Polling every 8 seconds
-    _livePollingTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
-      await _pollForNewOrdersAndNotifications();
+  void _scheduleSseReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(Duration(seconds: _reconnectDelaySeconds), () {
+      if (_isLoggedIn) {
+        _reconnectDelaySeconds = (_reconnectDelaySeconds * 2).clamp(2, 10);
+        _connectSseStream();
+      }
     });
+  }
+
+  void _handleSseEvent(Map<String, dynamic> event) {
+    final eventType = event['event']?.toString().toUpperCase() ?? 'NOTIFICATION';
+    final payload = event['data'];
+
+    if (eventType == 'MENU_UPDATED') {
+      fetchCategoriesAndDishes();
+    } else if (eventType == 'COMBO_UPDATED') {
+      fetchCombos();
+    } else {
+      // NOTIFICATION Event
+      fetchOrders();
+      fetchNotifications();
+      fetchSalesAnalytics();
+
+      if (payload is Map<String, dynamic>) {
+        final status = payload['status']?.toString().toUpperCase();
+        if (status == 'PLACED' || status == 'NEW') {
+          final newOrder = OrderModel.fromJson(payload);
+          if (_onNewOrderCallback != null) {
+            _onNewOrderCallback!(newOrder);
+          }
+        }
+      }
+    }
   }
 
   void stopLiveOrderStream() {
     _livePollingTimer?.cancel();
     _livePollingTimer = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _sseSubscription?.cancel();
     _sseSubscription = null;
-    _onNewOrderCallback = null;
+    _isSseConnected = false;
   }
 
   Future<void> _pollForNewOrdersAndNotifications() async {
