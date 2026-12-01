@@ -10,6 +10,7 @@ import '../models/sales_analytics.dart';
 import '../models/auth_response.dart';
 import '../models/notification_model.dart';
 import '../services/api_service.dart';
+import '../services/firebase_messaging_service.dart';
 
 class PartnerProvider with ChangeNotifier {
   final PartnerApiService _apiService = PartnerApiService();
@@ -110,6 +111,7 @@ class PartnerProvider with ChangeNotifier {
         _cityName = savedCity;
         await fetchRestaurants();
         await refreshAll();
+        FirebaseMessagingService.registerFcmToken(_activeRestaurantId, token: _accessToken);
       }
     } catch (e) {
       // Safely ignore SharedPreferences plugin load exception if cold restarting
@@ -155,6 +157,9 @@ class PartnerProvider with ChangeNotifier {
       _isLoggingIn = false;
       notifyListeners();
 
+      // Register FCM Token with Railway Backend
+      FirebaseMessagingService.registerFcmToken(_activeRestaurantId, token: _accessToken);
+
       // Fetch fresh live backend data for logged in restaurant
       await refreshAll();
       return true;
@@ -168,6 +173,7 @@ class PartnerProvider with ChangeNotifier {
 
   Future<void> logout() async {
     stopLiveOrderStream();
+    FirebaseMessagingService.unregisterFcmToken(token: _accessToken);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();

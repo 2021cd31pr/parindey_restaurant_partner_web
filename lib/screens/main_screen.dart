@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/partner_provider.dart';
 import '../services/notification_buzzer_service.dart';
+import '../services/firebase_messaging_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/restaurant_selector_dialog.dart';
 import 'login_screen.dart';
@@ -47,6 +48,36 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           );
         }
       });
+
+      // Wire Foreground & Tap Handling for FCM Messages
+      FirebaseMessagingService.init(
+        onForegroundMessage: (data) {
+          if (mounted) {
+            provider.fetchOrders();
+            provider.fetchNotifications();
+            provider.fetchSalesAnalytics();
+
+            final status = data['status']?.toString().toUpperCase();
+            final orderId = data['orderId']?.toString() ?? 'Order';
+            final customerName = data['customerName']?.toString() ?? 'Customer';
+
+            if (status == 'PLACED' || status == 'NEW') {
+              NotificationBuzzerService.showIncomingOrderDialog(
+                context,
+                orderId: orderId,
+                customerName: customerName,
+                onAccept: () => provider.acceptOrder(orderId),
+              );
+            }
+          }
+        },
+        onNotificationTap: (orderId) {
+          if (mounted) {
+            setState(() => _currentIndex = 0);
+            provider.fetchOrders();
+          }
+        },
+      );
     });
   }
 

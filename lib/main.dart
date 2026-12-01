@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/partner_provider.dart';
 import 'services/notification_buzzer_service.dart';
+import 'services/firebase_messaging_service.dart';
 import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
@@ -9,6 +10,7 @@ import 'screens/main_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationBuzzerService.init();
+  await FirebaseMessagingService.init();
   runApp(const ParindeyPartnerApp());
 }
 
