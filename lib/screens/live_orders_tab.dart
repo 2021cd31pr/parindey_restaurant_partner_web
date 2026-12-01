@@ -158,72 +158,27 @@ class LiveOrdersTab extends StatelessWidget {
             ),
             const Divider(height: 20, color: Colors.white12),
 
-            // Live Kitchen Countdown Timer for ACCEPTED or PREPARING orders
+            // Live Kitchen Countdown Timer for active orders
             if (isPrepActive) ...[
               KitchenCountdownTimer(order: order),
               const SizedBox(height: 12),
             ],
 
-            // Customer Info
+            // Customer Info (Name only - phone & address hidden)
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const CircleAvatar(
-                  radius: 18,
+                  radius: 16,
                   backgroundColor: AppColors.darkSurface,
-                  child: Icon(Icons.person_outline, size: 20, color: Colors.white70),
+                  child: Icon(Icons.person_outline, size: 18, color: Colors.white70),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        order.customerName,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      if (order.customerPhone != null && order.customerPhone!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        GestureDetector(
-                          onTap: () => _makePhoneCall(order.customerPhone!),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.phone, size: 12, color: AppColors.primaryOrange),
-                              const SizedBox(width: 4),
-                              Text(
-                                order.customerPhone!,
-                                style: const TextStyle(fontSize: 12, color: AppColors.primaryOrange, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (order.deliveryAddress != null) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 14, color: AppColors.primaryAmber),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                order.deliveryAddress!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: Colors.white70),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
+                  child: Text(
+                    order.customerName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ),
-                if (order.customerPhone != null && order.customerPhone!.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.phone_forwarded, color: AppColors.primaryOrange, size: 20),
-                    tooltip: 'Call Customer',
-                    onPressed: () => _makePhoneCall(order.customerPhone!),
-                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -385,7 +340,7 @@ class LiveOrdersTab extends StatelessWidget {
                         ),
                         if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
                           Text(
-                            '📞 Phone: ${order.deliveryPartnerPhone}',
+                            '📞 Rider Phone: ${order.deliveryPartnerPhone}',
                             style: const TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                       ],
@@ -478,7 +433,7 @@ class LiveOrdersTab extends StatelessWidget {
                   if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      '📞 Phone: ${order.deliveryPartnerPhone}',
+                      '📞 Rider Phone: ${order.deliveryPartnerPhone}',
                       style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                   ],

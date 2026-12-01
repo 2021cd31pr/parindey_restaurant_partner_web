@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/partner_provider.dart';
 import '../services/notification_buzzer_service.dart';
 import '../theme/app_theme.dart';
@@ -35,7 +34,7 @@ class _MainScreenState extends State<MainScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<PartnerProvider>(context, listen: false);
 
-      // Start Real-Time Order Stream & Notification Buzzer
+      // Start Real-Time Order Stream & Notification Buzzer silently
       provider.startLiveOrderStream((newOrder) {
         if (mounted) {
           NotificationBuzzerService.showIncomingOrderDialog(
@@ -46,9 +45,6 @@ class _MainScreenState extends State<MainScreen> {
           );
         }
       });
-
-      // Check and request Notification Permission ONCE only
-      _checkAndRequestNotificationPermission();
     });
   }
 
@@ -57,61 +53,6 @@ class _MainScreenState extends State<MainScreen> {
     final provider = Provider.of<PartnerProvider>(context, listen: false);
     provider.stopLiveOrderStream();
     super.dispose();
-  }
-
-  Future<void> _checkAndRequestNotificationPermission() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final hasPrompted = prefs.getBool('key_has_prompted_notif_perm') ?? false;
-
-      if (!hasPrompted && mounted) {
-        await prefs.setBool('key_has_prompted_notif_perm', true);
-        _showNotificationPermissionDialog();
-      }
-    } catch (_) {}
-  }
-
-  void _showNotificationPermissionDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.darkCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.notifications_active_rounded, color: AppColors.primaryOrange, size: 28),
-            SizedBox(width: 10),
-            Text('Enable Order Alerts', style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: const Text(
-          'Allow Parindey Partner to send you live order alerts, sound chimes, and delivery updates so you never miss an order.',
-          style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Later', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryOrange),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await NotificationBuzzerService.init();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('🔔 System Notifications & Order Buzzer Enabled!'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
-              }
-            },
-            child: const Text('Allow Notifications'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
