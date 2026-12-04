@@ -8,6 +8,7 @@ class NotificationBuzzerService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
   static Timer? _buzzerTimer;
+  static int? _activeNotificationId;
 
   /// Initialize local notification channels and ask system permission
   static Future<void> init() async {
@@ -42,23 +43,26 @@ class NotificationBuzzerService {
     _initialized = true;
   }
 
-  /// Show WhatsApp / Teams style Heads-Up System Dropdown Notification
-  static Future<void> showHeadsUpNotification({
+  /// Show Persistent Ongoing New Order System Notification (Stays visible until Accepted/Rejected)
+  static Future<void> showPersistentOrderNotification({
     required String title,
     required String body,
-    int notificationId = 1001,
+    int notificationId = 9999,
   }) async {
     if (!_initialized) await init();
+    _activeNotificationId = notificationId;
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'parindey_high_importance_channel',
-      'Order & System Alerts',
-      channelDescription: 'High priority notifications for incoming orders and system updates',
+      'orders_channel',
+      'Order Updates',
+      channelDescription: 'High priority channel for order notifications and updates',
       importance: Importance.max,
       priority: Priority.high,
-      ticker: 'Parindey Alert',
+      ticker: 'New Order Received',
       playSound: true,
       enableVibration: true,
+      ongoing: true, // Remains visible until explicitly dismissed/accepted
+      autoCancel: false,
       fullScreenIntent: true,
       category: AndroidNotificationCategory.call,
       color: Color(0xFFE23744),
@@ -81,7 +85,44 @@ class NotificationBuzzerService {
     );
   }
 
-  /// Start playing high-priority order buzzer chime sound and vibration
+  /// Show standard notification banner
+  static Future<void> showHeadsUpNotification({
+    required String title,
+    required String body,
+    int notificationId = 1001,
+  }) async {
+    if (!_initialized) await init();
+
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'orders_channel',
+      'Order Updates',
+      channelDescription: 'High priority channel for order notifications and updates',
+      importance: Importance.max,
+      priority: Priority.high,
+      ticker: 'Parindey Alert',
+      playSound: true,
+      enableVibration: true,
+      color: Color(0xFFE23744),
+    );
+
+    const NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+
+    await _notificationsPlugin.show(
+      notificationId,
+      title,
+      body,
+      platformDetails,
+    );
+  }
+
+  /// Start playing continuous high-priority order buzzer chime sound and vibration until Accepted/Rejected
   static void startOrderBuzzer() {
     stopOrderBuzzer();
 
@@ -89,38 +130,41 @@ class NotificationBuzzerService {
     HapticFeedback.heavyImpact();
     SystemSound.play(SystemSoundType.alert);
 
-    // Repeat alert sound and vibration every 1.5 seconds for 15 seconds max
-    int count = 0;
-    _buzzerTimer = Timer.periodic(const Duration(milliseconds: 1500), (timer) {
-      count++;
+    // Repeat alert sound and vibration continuously every 1.2s until explicitly stopped
+    _buzzerTimer = Timer.periodic(const Duration(milliseconds: 1200), (timer) {
       HapticFeedback.heavyImpact();
       SystemSound.play(SystemSoundType.alert);
-      if (count >= 10) {
-        timer.cancel();
-      }
     });
   }
 
-  /// Stop buzzer sound
-  static void stopOrderBuzzer() {
+  /// Stop continuous buzzer sound and clear ongoing notification banner
+  static void stopOrderBuzzer() async {
     _buzzerTimer?.cancel();
     _buzzerTimer = null;
+
+    if (_activeNotificationId != null) {
+      try {
+        await _notificationsPlugin.cancel(_activeNotificationId!);
+      } catch (_) {}
+      _activeNotificationId = null;
+    }
   }
 
-  /// Show prominent Incoming Order Banner / Popup Overlay & System Notification
+  /// Show prominent Incoming Order Banner / Popup Overlay & Persistent Notification
   static void showIncomingOrderDialog(
     BuildContext context, {
     required String orderId,
     required String customerName,
     VoidCallback? onAccept,
+    VoidCallback? onReject,
   }) {
     startOrderBuzzer();
 
-    // Trigger WhatsApp / Teams style system heads-up notification
-    showHeadsUpNotification(
+    final notifId = orderId.hashCode;
+    showPersistentOrderNotification(
       title: '🍽️ NEW ORDER RECEIVED!',
-      body: 'Order #$orderId from $customerName. Tap to view and accept.',
-      notificationId: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      body: 'Order #$orderId from $customerName. Tap to accept or reject.',
+      notificationId: notifId,
     );
 
     showDialog(
@@ -168,9 +212,9 @@ class NotificationBuzzerService {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Tap below to accept and start kitchen preparation.',
+              'Ringtone & notification will continue until order is accepted or rejected.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: AppColors.primaryAmber),
             ),
           ],
         ),
@@ -180,8 +224,9 @@ class NotificationBuzzerService {
             onPressed: () {
               stopOrderBuzzer();
               Navigator.pop(ctx);
+              if (onReject != null) onReject();
             },
-            child: const Text('Dismiss', style: TextStyle(color: Colors.grey)),
+            child: const Text('Reject', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(

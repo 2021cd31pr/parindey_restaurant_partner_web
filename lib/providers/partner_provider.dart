@@ -11,6 +11,7 @@ import '../models/auth_response.dart';
 import '../models/notification_model.dart';
 import '../services/api_service.dart';
 import '../services/firebase_messaging_service.dart';
+import '../services/notification_buzzer_service.dart';
 
 class PartnerProvider with ChangeNotifier {
   final PartnerApiService _apiService = PartnerApiService();
@@ -767,6 +768,7 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<bool> acceptOrder(String orderId) async {
+    NotificationBuzzerService.stopOrderBuzzer();
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
 
@@ -827,6 +829,9 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<bool> updateOrderStatus(String orderId, String nextStatus) async {
+    if (nextStatus.toUpperCase() == 'CANCELLED' || nextStatus.toUpperCase() == 'ACCEPTED') {
+      NotificationBuzzerService.stopOrderBuzzer();
+    }
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
 

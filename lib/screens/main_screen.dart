@@ -45,6 +45,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             orderId: newOrder.orderId,
             customerName: newOrder.customerName,
             onAccept: () => provider.acceptOrder(newOrder.orderId),
+            onReject: () => provider.updateOrderStatus(newOrder.orderId, 'CANCELLED'),
           );
         }
       });
@@ -67,6 +68,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 orderId: orderId,
                 customerName: customerName,
                 onAccept: () => provider.acceptOrder(orderId),
+                onReject: () => provider.updateOrderStatus(orderId, 'CANCELLED'),
               );
             }
           }
