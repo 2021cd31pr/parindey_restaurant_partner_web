@@ -2,11 +2,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:audioplayers/audioplayers.dart';
 import '../theme/app_theme.dart';
 
 class NotificationBuzzerService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
+  static final AudioPlayer _audioPlayer = AudioPlayer();
   static bool _initialized = false;
+  static bool _isPlayingAudio = false;
   static Timer? _buzzerTimer;
   static int? _activeNotificationId;
 
@@ -33,17 +36,27 @@ class NotificationBuzzerService {
       initializationSettings,
     );
 
-    // Request Android 13+ Notification Permission
+    // Create High Priority Channel with Alarm Audio Attributes for loud sound
+    const AndroidNotificationChannel ordersChannel = AndroidNotificationChannel(
+      'orders_channel_v3',
+      'Order & Kitchen Alerts',
+      description: 'High priority channel for order notifications and kitchen alerts',
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+    );
+
     final androidImplementation = _notificationsPlugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidImplementation != null) {
+      await androidImplementation.createNotificationChannel(ordersChannel);
       await androidImplementation.requestNotificationsPermission();
     }
 
     _initialized = true;
   }
 
-  /// Show Persistent Ongoing New Order System Notification (Stays visible until Accepted/Rejected)
+  /// Show Persistent Ongoing New Order System Notification
   static Future<void> showPersistentOrderNotification({
     required String title,
     required String body,
@@ -53,15 +66,16 @@ class NotificationBuzzerService {
     _activeNotificationId = notificationId;
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'orders_channel',
-      'Order Updates',
-      channelDescription: 'High priority channel for order notifications and updates',
+      'orders_channel_v3',
+      'Order & Kitchen Alerts',
+      channelDescription: 'High priority channel for order notifications and kitchen alerts',
       importance: Importance.max,
       priority: Priority.high,
       ticker: 'New Order Received',
       playSound: true,
       enableVibration: true,
-      ongoing: true, // Remains visible until explicitly dismissed/accepted
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      ongoing: true,
       autoCancel: false,
       fullScreenIntent: true,
       category: AndroidNotificationCategory.call,
@@ -94,14 +108,15 @@ class NotificationBuzzerService {
     if (!_initialized) await init();
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'orders_channel',
-      'Order Updates',
-      channelDescription: 'High priority channel for order notifications and updates',
+      'orders_channel_v3',
+      'Order & Kitchen Alerts',
+      channelDescription: 'High priority channel for order notifications and kitchen alerts',
       importance: Importance.max,
       priority: Priority.high,
       ticker: 'Parindey Alert',
       playSound: true,
       enableVibration: true,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
       color: Color(0xFFE23744),
     );
 
@@ -122,15 +137,25 @@ class NotificationBuzzerService {
     );
   }
 
-  /// Start playing continuous high-priority order buzzer chime sound and vibration until Accepted/Rejected
-  static void startOrderBuzzer() {
+  /// Start playing continuous high-priority order buzzer ringtone audio & vibration until Accepted/Rejected
+  static void startOrderBuzzer() async {
     stopOrderBuzzer();
 
-    // Trigger immediate heavy haptic vibration & system alert sound
+    // 1. Immediate Haptic Vibration & Alert Sound
     HapticFeedback.heavyImpact();
     SystemSound.play(SystemSoundType.alert);
 
-    // Repeat alert sound and vibration continuously every 1.2s until explicitly stopped
+    // 2. Play Loud Ringtone Sound via AudioPlayer
+    try {
+      _isPlayingAudio = true;
+      await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+      await _audioPlayer.setVolume(1.0);
+      await _audioPlayer.play(
+        UrlSource('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'),
+      );
+    } catch (_) {}
+
+    // 3. Repeat Haptic Vibration continuously
     _buzzerTimer = Timer.periodic(const Duration(milliseconds: 1200), (timer) {
       HapticFeedback.heavyImpact();
       SystemSound.play(SystemSoundType.alert);
@@ -141,6 +166,13 @@ class NotificationBuzzerService {
   static void stopOrderBuzzer() async {
     _buzzerTimer?.cancel();
     _buzzerTimer = null;
+
+    if (_isPlayingAudio) {
+      try {
+        await _audioPlayer.stop();
+        _isPlayingAudio = false;
+      } catch (_) {}
+    }
 
     if (_activeNotificationId != null) {
       try {
@@ -212,7 +244,7 @@ class NotificationBuzzerService {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Ringtone & notification will continue until order is accepted or rejected.',
+              'Loud ringtone & alert will continue until order is accepted or rejected.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppColors.primaryAmber),
             ),

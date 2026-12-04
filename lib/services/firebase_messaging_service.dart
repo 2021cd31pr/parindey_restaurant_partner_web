@@ -21,13 +21,14 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     );
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'orders_channel',
-      'Order Updates',
-      channelDescription: 'High priority channel for order notifications and updates',
+      'orders_channel_v3',
+      'Order & Kitchen Alerts',
+      channelDescription: 'High priority channel for order notifications and kitchen alerts',
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
       color: Color(0xFFE23744),
     );
 
@@ -72,9 +73,9 @@ class FirebaseMessagingService {
         
         // Create Android High Priority Notification Channel
         const AndroidNotificationChannel ordersChannel = AndroidNotificationChannel(
-          'orders_channel',
-          'Order Updates',
-          description: 'High priority channel for order notifications and updates',
+          'orders_channel_v3',
+          'Order & Kitchen Alerts',
+          description: 'High priority channel for order notifications and kitchen alerts',
           importance: Importance.max,
           playSound: true,
           enableVibration: true,
