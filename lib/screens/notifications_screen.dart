@@ -30,7 +30,7 @@ class NotificationsScreen extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () => provider.fetchNotifications(),
         color: AppColors.primaryOrange,
-        child: provider.isLoadingNotifications
+        child: (provider.isLoadingNotifications && notifications.isEmpty)
             ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
             : notifications.isEmpty
                 ? Center(

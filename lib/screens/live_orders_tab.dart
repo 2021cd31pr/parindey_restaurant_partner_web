@@ -77,7 +77,7 @@ class LiveOrdersTab extends StatelessWidget {
             child: RefreshIndicator(
               onRefresh: () => provider.fetchOrders(),
               color: AppColors.primaryOrange,
-              child: provider.isLoadingOrders
+              child: (provider.isLoadingOrders && provider.orders.isEmpty)
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
                   : provider.orders.isEmpty
                       ? Center(

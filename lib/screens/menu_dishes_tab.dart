@@ -66,7 +66,7 @@ class MenuDishesTab extends StatelessWidget {
             child: RefreshIndicator(
               onRefresh: () => provider.fetchCategoriesAndDishes(),
               color: AppColors.primaryOrange,
-              child: provider.isLoadingMenu
+              child: (provider.isLoadingMenu && provider.dishes.isEmpty && provider.categories.isEmpty)
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
                   : filteredDishes.isEmpty
                       ? Center(

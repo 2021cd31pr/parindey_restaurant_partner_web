@@ -18,7 +18,7 @@ class CombosTab extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () => provider.fetchCombos(),
         color: AppColors.primaryOrange,
-        child: provider.isLoadingCombos
+        child: (provider.isLoadingCombos && provider.combos.isEmpty)
             ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
             : provider.combos.isEmpty
                 ? Center(

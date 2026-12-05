@@ -17,7 +17,7 @@ class SalesAnalyticsTab extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () => provider.fetchSalesAnalytics(),
         color: AppColors.primaryOrange,
-        child: provider.isLoadingAnalytics
+        child: (provider.isLoadingAnalytics && provider.salesAnalytics == null)
             ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
             : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

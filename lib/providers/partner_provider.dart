@@ -259,17 +259,20 @@ class PartnerProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshAll() async {
-    _isLoading = true;
+  Future<void> refreshAll({bool silent = false}) async {
+    if (!silent && _orders.isEmpty && _dishes.isEmpty) {
+      _isLoading = true;
+      notifyListeners();
+    }
+
     _errorMessage = null;
-    notifyListeners();
 
     await Future.wait([
-      fetchCategoriesAndDishes(),
-      fetchCombos(),
-      fetchOrders(),
-      fetchSalesAnalytics(),
-      fetchNotifications(),
+      fetchCategoriesAndDishes(silent: true),
+      fetchCombos(silent: true),
+      fetchOrders(silent: true),
+      fetchSalesAnalytics(silent: true),
+      fetchNotifications(silent: true),
     ]);
 
     _isLoading = false;
@@ -277,9 +280,11 @@ class PartnerProvider with ChangeNotifier {
   }
 
   // --- Notifications ---
-  Future<void> fetchNotifications() async {
-    _isLoadingNotifications = true;
-    notifyListeners();
+  Future<void> fetchNotifications({bool silent = false}) async {
+    if (!silent && _notifications.isEmpty) {
+      _isLoadingNotifications = true;
+      notifyListeners();
+    }
 
     try {
       final results = await Future.wait([
@@ -320,9 +325,11 @@ class PartnerProvider with ChangeNotifier {
   }
 
   // --- Categories & Dishes ---
-  Future<void> fetchCategoriesAndDishes() async {
-    _isLoadingMenu = true;
-    notifyListeners();
+  Future<void> fetchCategoriesAndDishes({bool silent = false}) async {
+    if (!silent && _dishes.isEmpty && _categories.isEmpty) {
+      _isLoadingMenu = true;
+      notifyListeners();
+    }
 
     try {
       final results = await Future.wait([
@@ -538,9 +545,11 @@ class PartnerProvider with ChangeNotifier {
   }
 
   // --- Combos ---
-  Future<void> fetchCombos() async {
-    _isLoadingCombos = true;
-    notifyListeners();
+  Future<void> fetchCombos({bool silent = false}) async {
+    if (!silent && _combos.isEmpty) {
+      _isLoadingCombos = true;
+      notifyListeners();
+    }
 
     try {
       final results = await _apiService.fetchCombos(_activeRestaurantId, token: _accessToken);
@@ -639,7 +648,7 @@ class PartnerProvider with ChangeNotifier {
 
     _connectSseStream();
 
-    // Safety Fallback: Background Polling every 10 seconds
+    // Safety Fallback: Background Polling every 10 seconds silently
     _livePollingTimer = Timer.periodic(const Duration(seconds: 10), (_) async {
       await _pollForNewOrdersAndNotifications();
     });
@@ -690,14 +699,14 @@ class PartnerProvider with ChangeNotifier {
     final payload = event['data'];
 
     if (eventType == 'MENU_UPDATED') {
-      fetchCategoriesAndDishes();
+      fetchCategoriesAndDishes(silent: true);
     } else if (eventType == 'COMBO_UPDATED') {
-      fetchCombos();
+      fetchCombos(silent: true);
     } else {
       // NOTIFICATION Event
-      fetchOrders();
-      fetchNotifications();
-      fetchSalesAnalytics();
+      fetchOrders(silent: true);
+      fetchNotifications(silent: true);
+      fetchSalesAnalytics(silent: true);
 
       if (payload is Map<String, dynamic>) {
         final status = payload['status']?.toString().toUpperCase();
@@ -748,9 +757,11 @@ class PartnerProvider with ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> fetchOrders() async {
-    _isLoadingOrders = true;
-    notifyListeners();
+  Future<void> fetchOrders({bool silent = false}) async {
+    if (!silent && _orders.isEmpty) {
+      _isLoadingOrders = true;
+      notifyListeners();
+    }
 
     try {
       final results = await _apiService.fetchOrders(
@@ -878,9 +889,11 @@ class PartnerProvider with ChangeNotifier {
   }
 
   // --- Sales Analytics ---
-  Future<void> fetchSalesAnalytics() async {
-    _isLoadingAnalytics = true;
-    notifyListeners();
+  Future<void> fetchSalesAnalytics({bool silent = false}) async {
+    if (!silent && _salesAnalytics == null) {
+      _isLoadingAnalytics = true;
+      notifyListeners();
+    }
 
     try {
       final res = await _apiService.fetchSalesAnalytics(_activeRestaurantId, token: _accessToken);
