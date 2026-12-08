@@ -32,17 +32,32 @@ class ParindeyPartnerApp extends StatelessWidget {
         home: Consumer<PartnerProvider>(
           builder: (context, provider, _) {
             if (provider.isInitializingSession) {
-              return const Scaffold(
-                backgroundColor: Color(0xFF121212),
+              return Scaffold(
+                backgroundColor: const Color(0xFF121212),
                 body: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.local_fire_department_rounded, size: 64, color: AppColors.primaryOrange),
-                      SizedBox(height: 16),
-                      Text('Parindey Partner', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
-                      SizedBox(height: 24),
-                      CircularProgressIndicator(color: AppColors.primaryOrange),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          height: 120,
+                          fit: BoxFit.contain,
+                          errorBuilder: (ctx, err, stack) => const Icon(
+                            Icons.local_fire_department_rounded,
+                            size: 64,
+                            color: AppColors.primaryOrange,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Parindey Partner',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      const SizedBox(height: 24),
+                      const CircularProgressIndicator(color: AppColors.primaryOrange),
                     ],
                   ),
                 ),

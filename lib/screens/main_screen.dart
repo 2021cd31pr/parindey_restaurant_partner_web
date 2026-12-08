@@ -122,11 +122,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.local_fire_department_rounded, color: AppColors.primaryOrange, size: 24),
-                SizedBox(width: 6),
-                Text(
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    height: 26,
+                    fit: BoxFit.contain,
+                    errorBuilder: (ctx, err, stack) => const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: AppColors.primaryOrange,
+                      size: 24,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
                   'Parindey Partner',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                 ),

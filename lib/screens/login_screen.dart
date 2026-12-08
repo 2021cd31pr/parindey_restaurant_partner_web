@@ -138,21 +138,29 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // App Brand Icon & Header
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.primaryOrange.withValues(alpha: 0.15),
-                      border: Border.all(color: AppColors.primaryOrange.withValues(alpha: 0.4), width: 2),
-                    ),
-                    child: const Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 64,
-                      color: AppColors.primaryOrange,
+                  // App Brand Logo & Header
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      height: 120,
+                      fit: BoxFit.contain,
+                      errorBuilder: (ctx, err, stack) => Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primaryOrange.withValues(alpha: 0.15),
+                          border: Border.all(color: AppColors.primaryOrange.withValues(alpha: 0.4), width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 64,
+                          color: AppColors.primaryOrange,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   const Text(
                     'Parindey Partner',
                     style: TextStyle(
