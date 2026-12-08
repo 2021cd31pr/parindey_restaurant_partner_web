@@ -19,12 +19,14 @@ class PartnerProvider with ChangeNotifier {
   // Auth State
   bool _isLoggedIn = false;
   bool _isLoggingIn = false;
+  bool _isInitializingSession = true;
   String? _accessToken;
   String? _cityName;
   String? _loginError;
 
   bool get isLoggedIn => _isLoggedIn;
   bool get isLoggingIn => _isLoggingIn;
+  bool get isInitializingSession => _isInitializingSession;
   String? get accessToken => _accessToken;
   String? get cityName => _cityName;
   String? get loginError => _loginError;
@@ -64,12 +66,23 @@ class PartnerProvider with ChangeNotifier {
   String get orderStatusFilter => _orderStatusFilter;
   String get selectedCategoryId => _selectedCategoryId;
 
+  // First-time Loaded Flags (prevents "No orders" flash before data arrives)
+  bool _hasLoadedOrdersFirstTime = false;
+  bool _hasLoadedMenuFirstTime = false;
+  bool _hasLoadedCombosFirstTime = false;
+  bool _hasLoadedAnalyticsFirstTime = false;
+
+  bool get hasLoadedOrdersFirstTime => _hasLoadedOrdersFirstTime;
+  bool get hasLoadedMenuFirstTime => _hasLoadedMenuFirstTime;
+  bool get hasLoadedCombosFirstTime => _hasLoadedCombosFirstTime;
+  bool get hasLoadedAnalyticsFirstTime => _hasLoadedAnalyticsFirstTime;
+
   // Loading States
   bool _isLoading = false;
-  bool _isLoadingOrders = false;
-  bool _isLoadingMenu = false;
-  bool _isLoadingCombos = false;
-  bool _isLoadingAnalytics = false;
+  bool _isLoadingOrders = true;
+  bool _isLoadingMenu = true;
+  bool _isLoadingCombos = true;
+  bool _isLoadingAnalytics = true;
   bool _isLoadingNotifications = false;
   bool _isSaving = false;
 
@@ -96,6 +109,9 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<void> _initSession() async {
+    _isInitializingSession = true;
+    notifyListeners();
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedLoggedIn = prefs.getBool('key_is_logged_in') ?? false;
@@ -117,6 +133,7 @@ class PartnerProvider with ChangeNotifier {
     } catch (e) {
       // Safely ignore SharedPreferences plugin load exception if cold restarting
     } finally {
+      _isInitializingSession = false;
       notifyListeners();
     }
   }
@@ -190,6 +207,12 @@ class PartnerProvider with ChangeNotifier {
     _notifications.clear();
     _unreadNotificationCount = 0;
     _salesAnalytics = null;
+
+    _hasLoadedOrdersFirstTime = false;
+    _hasLoadedMenuFirstTime = false;
+    _hasLoadedCombosFirstTime = false;
+    _hasLoadedAnalyticsFirstTime = false;
+
     notifyListeners();
   }
 
@@ -203,6 +226,11 @@ class PartnerProvider with ChangeNotifier {
         await prefs.setString('key_restaurant_id', _activeRestaurantId);
         await prefs.setString('key_restaurant_name', _activeRestaurantName);
       } catch (_) {}
+
+      _hasLoadedOrdersFirstTime = false;
+      _hasLoadedMenuFirstTime = false;
+      _hasLoadedCombosFirstTime = false;
+      _hasLoadedAnalyticsFirstTime = false;
 
       notifyListeners();
       refreshAll();
@@ -219,6 +247,11 @@ class PartnerProvider with ChangeNotifier {
         await prefs.setString('key_restaurant_id', _activeRestaurantId);
         await prefs.setString('key_restaurant_name', _activeRestaurantName);
       } catch (_) {}
+
+      _hasLoadedOrdersFirstTime = false;
+      _hasLoadedMenuFirstTime = false;
+      _hasLoadedCombosFirstTime = false;
+      _hasLoadedAnalyticsFirstTime = false;
 
       notifyListeners();
       refreshAll();
@@ -260,7 +293,7 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<void> refreshAll({bool silent = false}) async {
-    if (!silent && _orders.isEmpty && _dishes.isEmpty) {
+    if (!silent && !_hasLoadedOrdersFirstTime) {
       _isLoading = true;
       notifyListeners();
     }
@@ -268,11 +301,11 @@ class PartnerProvider with ChangeNotifier {
     _errorMessage = null;
 
     await Future.wait([
-      fetchCategoriesAndDishes(silent: true),
-      fetchCombos(silent: true),
-      fetchOrders(silent: true),
-      fetchSalesAnalytics(silent: true),
-      fetchNotifications(silent: true),
+      fetchCategoriesAndDishes(silent: silent),
+      fetchCombos(silent: silent),
+      fetchOrders(silent: silent),
+      fetchSalesAnalytics(silent: silent),
+      fetchNotifications(silent: silent),
     ]);
 
     _isLoading = false;
@@ -326,7 +359,7 @@ class PartnerProvider with ChangeNotifier {
 
   // --- Categories & Dishes ---
   Future<void> fetchCategoriesAndDishes({bool silent = false}) async {
-    if (!silent && _dishes.isEmpty && _categories.isEmpty) {
+    if (!silent && !_hasLoadedMenuFirstTime) {
       _isLoadingMenu = true;
       notifyListeners();
     }
@@ -339,6 +372,7 @@ class PartnerProvider with ChangeNotifier {
 
       _categories = results[0] as List<MenuCategory>;
       _dishes = results[1] as List<Dish>;
+      _hasLoadedMenuFirstTime = true;
     } catch (e) {
       _errorMessage = 'Failed to load menu: ${e.toString()}';
     } finally {
@@ -546,7 +580,7 @@ class PartnerProvider with ChangeNotifier {
 
   // --- Combos ---
   Future<void> fetchCombos({bool silent = false}) async {
-    if (!silent && _combos.isEmpty) {
+    if (!silent && !_hasLoadedCombosFirstTime) {
       _isLoadingCombos = true;
       notifyListeners();
     }
@@ -554,6 +588,7 @@ class PartnerProvider with ChangeNotifier {
     try {
       final results = await _apiService.fetchCombos(_activeRestaurantId, token: _accessToken);
       _combos = results;
+      _hasLoadedCombosFirstTime = true;
     } catch (e) {
       _errorMessage = 'Failed to fetch combos: ${e.toString()}';
     } finally {
@@ -753,12 +788,13 @@ class PartnerProvider with ChangeNotifier {
       }
 
       _orders = latestOrders;
+      _hasLoadedOrdersFirstTime = true;
       notifyListeners();
     } catch (_) {}
   }
 
   Future<void> fetchOrders({bool silent = false}) async {
-    if (!silent && _orders.isEmpty) {
+    if (!silent && !_hasLoadedOrdersFirstTime) {
       _isLoadingOrders = true;
       notifyListeners();
     }
@@ -770,6 +806,7 @@ class PartnerProvider with ChangeNotifier {
         token: _accessToken,
       );
       _orders = results;
+      _hasLoadedOrdersFirstTime = true;
     } catch (e) {
       _errorMessage = 'Failed to fetch orders: ${e.toString()}';
     } finally {
@@ -890,7 +927,7 @@ class PartnerProvider with ChangeNotifier {
 
   // --- Sales Analytics ---
   Future<void> fetchSalesAnalytics({bool silent = false}) async {
-    if (!silent && _salesAnalytics == null) {
+    if (!silent && !_hasLoadedAnalyticsFirstTime) {
       _isLoadingAnalytics = true;
       notifyListeners();
     }
@@ -898,6 +935,7 @@ class PartnerProvider with ChangeNotifier {
     try {
       final res = await _apiService.fetchSalesAnalytics(_activeRestaurantId, token: _accessToken);
       _salesAnalytics = res;
+      _hasLoadedAnalyticsFirstTime = true;
     } catch (e) {
       _errorMessage = 'Failed to fetch analytics: ${e.toString()}';
     } finally {

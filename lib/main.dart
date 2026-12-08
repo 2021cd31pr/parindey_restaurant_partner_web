@@ -31,7 +31,23 @@ class ParindeyPartnerApp extends StatelessWidget {
         themeMode: ThemeMode.dark,
         home: Consumer<PartnerProvider>(
           builder: (context, provider, _) {
-            if (provider.isLoggedIn) {
+            if (provider.isInitializingSession) {
+              return const Scaffold(
+                backgroundColor: Color(0xFF121212),
+                body: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.local_fire_department_rounded, size: 64, color: AppColors.primaryOrange),
+                      SizedBox(height: 16),
+                      Text('Parindey Partner', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                      SizedBox(height: 24),
+                      CircularProgressIndicator(color: AppColors.primaryOrange),
+                    ],
+                  ),
+                ),
+              );
+            } else if (provider.isLoggedIn) {
               return const MainScreen();
             } else {
               return const LoginScreen();
