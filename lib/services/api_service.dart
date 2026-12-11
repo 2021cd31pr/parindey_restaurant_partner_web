@@ -239,6 +239,29 @@ class PartnerApiService {
     return [];
   }
 
+  Future<Restaurant?> fetchRestaurantById(String restaurantId, {String? token}) async {
+    if (restaurantId.trim().isEmpty) return null;
+    final endpoints = [
+      '$baseUrl/api/restaurants/$restaurantId',
+      '$baseUrl/api/v1/restaurants/$restaurantId',
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final response = await _client
+            .get(Uri.parse(url), headers: _getHeaders(token: token))
+            .timeout(timeoutDuration);
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          if (data is Map<String, dynamic>) {
+            return Restaurant.fromJson(data);
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   Future<bool> fetchRestaurantAvailability(String restaurantId, {String? token}) async {
     final url = '$baseUrl/api/v1/partner/restaurants/$restaurantId/availability';
     final response = await _client
@@ -608,16 +631,22 @@ class PartnerApiService {
     return [];
   }
 
-  Future<OrderModel> acceptOrder(String restaurantId, String orderId, {String? token}) async {
+  Future<OrderModel> acceptOrder(String restaurantId, String orderId, {int? prepTimeMinutes, String? token}) async {
+    final query = (prepTimeMinutes != null && prepTimeMinutes > 0)
+        ? '?prepTimeMinutes=$prepTimeMinutes'
+        : '';
     final endpoints = [
-      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/accept',
-      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/accept',
+      '$baseUrl/api/v1/partner/restaurants/$restaurantId/orders/$orderId/accept$query',
+      '$baseUrl/api/v1/restaurant/$restaurantId/orders/$orderId/accept$query',
     ];
+    final body = (prepTimeMinutes != null && prepTimeMinutes > 0)
+        ? jsonEncode({'prepTimeMinutes': prepTimeMinutes})
+        : null;
 
     for (final url in endpoints) {
       try {
         final response = await _client
-            .post(Uri.parse(url), headers: _getHeaders(token: token))
+            .post(Uri.parse(url), headers: _getHeaders(token: token), body: body)
             .timeout(timeoutDuration);
         final data = _processResponse(response);
         if (data is Map<String, dynamic>) {
@@ -626,13 +655,14 @@ class PartnerApiService {
       } catch (_) {}
     }
 
-    final fallbackDeadline = DateTime.now().add(const Duration(minutes: 10));
+    final effectivePrep = (prepTimeMinutes != null && prepTimeMinutes > 0) ? prepTimeMinutes : 10;
+    final fallbackDeadline = DateTime.now().add(Duration(minutes: effectivePrep));
     return OrderModel(
       orderId: orderId,
       customerName: 'Customer',
       totalAmount: 0.0,
       status: 'ACCEPTED',
-      prepTimeMinutes: 10,
+      prepTimeMinutes: effectivePrep,
       prepEndsAt: fallbackDeadline,
       items: [],
     );

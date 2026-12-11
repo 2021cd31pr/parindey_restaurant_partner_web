@@ -158,9 +158,22 @@ class PartnerProvider with ChangeNotifier {
 
       final auth = AuthResponse.fromJson(jsonResponse);
 
-      _activeRestaurantId = auth.restaurantId.isNotEmpty
-          ? auth.restaurantId
-          : 'aec9b667-4f70-4e11-8551-231d6e1879d8';
+      stopLiveOrderStream();
+      NotificationBuzzerService.stopOrderBuzzer();
+      _categories.clear();
+      _dishes.clear();
+      _combos.clear();
+      _orders.clear();
+      _notifications.clear();
+      _unreadNotificationCount = 0;
+      _salesAnalytics = null;
+      _availableRestaurants = [];
+      _hasLoadedOrdersFirstTime = false;
+      _hasLoadedMenuFirstTime = false;
+      _hasLoadedCombosFirstTime = false;
+      _hasLoadedAnalyticsFirstTime = false;
+
+      _activeRestaurantId = auth.restaurantId;
       _activeRestaurantName = auth.restaurantName.isNotEmpty
           ? auth.restaurantName
           : 'Parindey Restaurant';
@@ -210,6 +223,9 @@ class PartnerProvider with ChangeNotifier {
     _isLoggedIn = false;
     _accessToken = null;
     _cityName = null;
+    _activeRestaurantId = '';
+    _activeRestaurantName = 'Parindey Restaurant';
+    _availableRestaurants = [];
     _categories.clear();
     _dishes.clear();
     _combos.clear();
@@ -247,16 +263,43 @@ class PartnerProvider with ChangeNotifier {
   // --- API Calls ---
 
   Future<void> fetchRestaurants() async {
+    if (_activeRestaurantId.isEmpty) return;
     try {
+      final exact = await _apiService.fetchRestaurantById(
+        _activeRestaurantId,
+        token: _accessToken,
+      );
+      if (exact != null && exact.id == _activeRestaurantId) {
+        _availableRestaurants = [exact];
+        if (exact.name.isNotEmpty) {
+          _activeRestaurantName = exact.name;
+        }
+        _isAcceptingOrders = exact.acceptingOrders;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('key_restaurant_name', _activeRestaurantName);
+          await prefs.setBool('key_accepting_orders', _isAcceptingOrders);
+        } catch (_) {}
+        notifyListeners();
+        return;
+      }
+
       final list = await _apiService.fetchRestaurants(token: _accessToken);
       if (list.isNotEmpty) {
         _availableRestaurants = list;
-        final currentMatch = list.firstWhere(
-          (r) => r.id == _activeRestaurantId,
-          orElse: () => list.first,
-        );
-        _activeRestaurantName = currentMatch.name;
-        _isAcceptingOrders = currentMatch.acceptingOrders;
+        final matches = list.where((r) => r.id == _activeRestaurantId).toList();
+        if (matches.isNotEmpty) {
+          final currentMatch = matches.first;
+          if (currentMatch.name.isNotEmpty) {
+            _activeRestaurantName = currentMatch.name;
+          }
+          _isAcceptingOrders = currentMatch.acceptingOrders;
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('key_restaurant_name', _activeRestaurantName);
+            await prefs.setBool('key_accepting_orders', _isAcceptingOrders);
+          } catch (_) {}
+        }
       }
     } catch (_) {}
     notifyListeners();
@@ -746,7 +789,25 @@ class PartnerProvider with ChangeNotifier {
     });
   }
 
-  void _handleSseEvent(Map<String, dynamic> event) {
+  List<OrderModel> get pendingOrders => _orders.where((o) {
+        final s = o.status.toUpperCase();
+        return s == 'PLACED' || s == 'NEW';
+      }).toList();
+
+  Future<OrderModel?> fetchOrderDetailsForAlert(String orderId) async {
+    final existing = _orders.where((o) => o.orderId == orderId).toList();
+    if (existing.isNotEmpty && existing.first.items.isNotEmpty) {
+      return existing.first;
+    }
+    await fetchOrders(silent: true);
+    final refreshed = _orders.where((o) => o.orderId == orderId).toList();
+    if (refreshed.isNotEmpty) {
+      return refreshed.first;
+    }
+    return existing.isNotEmpty ? existing.first : null;
+  }
+
+  void _handleSseEvent(Map<String, dynamic> event) async {
     final eventType = event['event']?.toString().toUpperCase() ?? 'NOTIFICATION';
     final payload = event['data'];
 
@@ -762,19 +823,27 @@ class PartnerProvider with ChangeNotifier {
       fetchAvailability(silent: true);
     } else {
       // NOTIFICATION Event
-      fetchOrders(silent: true);
       fetchNotifications(silent: true);
       fetchSalesAnalytics(silent: true);
 
       if (payload is Map<String, dynamic>) {
         final status = payload['status']?.toString().toUpperCase();
         if (status == 'PLACED' || status == 'NEW') {
-          final newOrder = OrderModel.fromJson(payload);
+          final targetId = payload['orderId']?.toString() ?? payload['id']?.toString() ?? '';
+          await fetchOrders(silent: true);
+          final matched = targetId.isNotEmpty
+              ? _orders.where((o) => o.orderId == targetId).toList()
+              : <OrderModel>[];
+          final fullOrder = matched.isNotEmpty
+              ? matched.first
+              : OrderModel.fromJson(payload);
           if (_onNewOrderCallback != null) {
-            _onNewOrderCallback!(newOrder);
+            _onNewOrderCallback!(fullOrder);
           }
+          return;
         }
       }
+      await fetchOrders(silent: true);
     }
   }
 
@@ -797,21 +866,22 @@ class PartnerProvider with ChangeNotifier {
 
       _unreadNotificationCount = unreadCount;
 
-      // Detect if a new PLACED order arrived that wasn't in previous _orders
+      OrderModel? newlyArrivedPending;
       for (final order in latestOrders) {
         final isNewStatus = (order.status.toUpperCase() == 'PLACED' || order.status.toUpperCase() == 'NEW');
         final existsInPrevious = _orders.any((oldO) => oldO.orderId == order.orderId);
 
         if (isNewStatus && !existsInPrevious) {
-          if (_onNewOrderCallback != null) {
-            _onNewOrderCallback!(order);
-          }
+          newlyArrivedPending = order;
           break;
         }
       }
 
       _orders = latestOrders;
       _hasLoadedOrdersFirstTime = true;
+      if (newlyArrivedPending != null && _onNewOrderCallback != null) {
+        _onNewOrderCallback!(newlyArrivedPending);
+      }
       await _syncTruePendingBuzzer(_orders);
       notifyListeners();
     } catch (_) {}
@@ -842,9 +912,21 @@ class PartnerProvider with ChangeNotifier {
         status: _orderStatusFilter,
         token: _accessToken,
       );
+      OrderModel? newlyLoadedPending;
+      for (final order in results) {
+        final isNewStatus = (order.status.toUpperCase() == 'PLACED' || order.status.toUpperCase() == 'NEW');
+        final existsInPrevious = _orders.any((oldO) => oldO.orderId == order.orderId);
+        if (isNewStatus && !existsInPrevious) {
+          newlyLoadedPending = order;
+          break;
+        }
+      }
       _orders = results;
       _hasLoadedOrdersFirstTime = true;
       await _syncTruePendingBuzzer(_orders);
+      if (newlyLoadedPending != null && _onNewOrderCallback != null) {
+        _onNewOrderCallback!(newlyLoadedPending);
+      }
     } catch (e) {
       _errorMessage = 'Failed to fetch orders: ${e.toString()}';
     } finally {
@@ -853,15 +935,16 @@ class PartnerProvider with ChangeNotifier {
     }
   }
 
-  Future<bool> acceptOrder(String orderId) async {
+  Future<bool> acceptOrder(String orderId, {int? prepTimeMinutes}) async {
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
+    final effectivePrep = (prepTimeMinutes != null && prepTimeMinutes > 0) ? prepTimeMinutes : 10;
 
-    final fallbackDeadline = DateTime.now().add(const Duration(minutes: 10));
+    final fallbackDeadline = DateTime.now().add(Duration(minutes: effectivePrep));
     if (idx != -1) {
       _orders[idx] = _orders[idx].copyWith(
         status: 'ACCEPTED',
-        prepTimeMinutes: 10,
+        prepTimeMinutes: effectivePrep,
         prepEndsAt: fallbackDeadline,
       );
       await _syncTruePendingBuzzer(_orders);
@@ -869,7 +952,12 @@ class PartnerProvider with ChangeNotifier {
     }
 
     try {
-      final updated = await _apiService.acceptOrder(_activeRestaurantId, orderId, token: _accessToken);
+      final updated = await _apiService.acceptOrder(
+        _activeRestaurantId,
+        orderId,
+        prepTimeMinutes: effectivePrep,
+        token: _accessToken,
+      );
       if (idx != -1) {
         _orders[idx] = updated;
         await _syncTruePendingBuzzer(_orders);
@@ -979,6 +1067,15 @@ class PartnerProvider with ChangeNotifier {
     try {
       final res = await _apiService.fetchSalesAnalytics(_activeRestaurantId, token: _accessToken);
       _salesAnalytics = res;
+      if (res.restaurantName.isNotEmpty &&
+          res.restaurantName != 'Partner Restaurant' &&
+          _activeRestaurantName != res.restaurantName) {
+        _activeRestaurantName = res.restaurantName;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('key_restaurant_name', _activeRestaurantName);
+        } catch (_) {}
+      }
       _hasLoadedAnalyticsFirstTime = true;
     } catch (e) {
       _errorMessage = 'Failed to fetch analytics: ${e.toString()}';

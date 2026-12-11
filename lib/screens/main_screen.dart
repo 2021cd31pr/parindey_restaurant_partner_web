@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/order.dart';
 import '../providers/partner_provider.dart';
 import '../services/notification_buzzer_service.dart';
 import '../services/firebase_messaging_service.dart';
@@ -36,40 +37,54 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<PartnerProvider>(context, listen: false);
 
+      void openIncomingDialog(OrderModel order) {
+        if (!mounted) return;
+        NotificationBuzzerService.showIncomingOrderDialog(
+          context,
+          order: order,
+          restaurantName: provider.activeRestaurantName,
+          pendingCount: provider.pendingOrders.length.clamp(1, 99),
+          onAccept: (prepMinutes) =>
+              provider.acceptOrder(order.orderId, prepTimeMinutes: prepMinutes),
+          onReject: () => provider.updateOrderStatus(order.orderId, 'CANCELLED'),
+        );
+      }
+
       // Start App-Wide Real-Time SSE Stream & Order Listener
-      provider.startLiveOrderStream((newOrder) {
-        if (mounted) {
-          NotificationBuzzerService.showIncomingOrderDialog(
-            context,
-            orderId: newOrder.orderId,
-            customerName: newOrder.customerName,
-            onAccept: () => provider.acceptOrder(newOrder.orderId),
-            onReject: () => provider.updateOrderStatus(newOrder.orderId, 'CANCELLED'),
-          );
-        }
-      });
+      provider.startLiveOrderStream(openIncomingDialog);
+
+      // If orders were already pending when opening/refreshing portal, show detailed dialog once
+      if (provider.pendingOrders.isNotEmpty) {
+        openIncomingDialog(provider.pendingOrders.first);
+      }
 
       // Wire Foreground & Tap Handling for FCM Messages (no-op on web)
       FirebaseMessagingService.init(
-        onForegroundMessage: (data) {
-          if (mounted) {
-            provider.fetchOrders();
-            provider.fetchNotifications();
-            provider.fetchSalesAnalytics();
+        onForegroundMessage: (data) async {
+          if (!mounted) return;
+          provider.fetchNotifications();
+          provider.fetchSalesAnalytics();
 
-            final status = data['status']?.toString().toUpperCase();
-            final orderId = data['orderId']?.toString() ?? 'Order';
-            final customerName = data['customerName']?.toString() ?? 'Customer';
+          final status = data['status']?.toString().toUpperCase();
+          final orderId = data['orderId']?.toString() ?? '';
+          final customerName = data['customerName']?.toString() ?? 'Customer';
 
-            if (status == 'PLACED' || status == 'NEW') {
-              NotificationBuzzerService.showIncomingOrderDialog(
-                context,
-                orderId: orderId,
-                customerName: customerName,
-                onAccept: () => provider.acceptOrder(orderId),
-                onReject: () => provider.updateOrderStatus(orderId, 'CANCELLED'),
-              );
+          if (status == 'PLACED' || status == 'NEW') {
+            final fullOrder = orderId.isNotEmpty
+                ? (await provider.fetchOrderDetailsForAlert(orderId) ??
+                    OrderModel(
+                      orderId: orderId,
+                      customerName: customerName,
+                      totalAmount: 0.0,
+                      status: 'PLACED',
+                      items: [],
+                    ))
+                : OrderModel.fromJson(data);
+            if (mounted) {
+              openIncomingDialog(fullOrder);
             }
+          } else {
+            await provider.fetchOrders();
           }
         },
         onNotificationTap: (orderId) {
@@ -91,9 +106,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         if (mounted) {
           NotificationBuzzerService.showIncomingOrderDialog(
             context,
-            orderId: newOrder.orderId,
-            customerName: newOrder.customerName,
-            onAccept: () => provider.acceptOrder(newOrder.orderId),
+            order: newOrder,
+            restaurantName: provider.activeRestaurantName,
+            pendingCount: provider.pendingOrders.length.clamp(1, 99),
+            onAccept: (prepMinutes) =>
+                provider.acceptOrder(newOrder.orderId, prepTimeMinutes: prepMinutes),
             onReject: () => provider.updateOrderStatus(newOrder.orderId, 'CANCELLED'),
           );
         }

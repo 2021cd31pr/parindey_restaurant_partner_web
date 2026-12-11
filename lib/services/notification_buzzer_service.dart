@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../models/order.dart';
-import '../theme/app_theme.dart';
+import '../widgets/incoming_order_dialog.dart';
 
 class NotificationBuzzerService {
   static const String alarmChannelId = 'orders_alarm_channel_v4';
@@ -313,20 +313,22 @@ class NotificationBuzzerService {
     }
   }
 
-  /// Show prominent Incoming Order Banner / Popup Overlay & Persistent Notification
+  /// Show prominent Incoming Order Dialog (Zomato/Swiggy style itemized receipt with prep time selector)
   static void showIncomingOrderDialog(
     BuildContext context, {
-    required String orderId,
-    required String customerName,
-    VoidCallback? onAccept,
+    required OrderModel order,
+    String restaurantName = '',
+    int pendingCount = 1,
+    void Function(int prepTimeMinutes)? onAccept,
     VoidCallback? onReject,
   }) {
-    startOrderBuzzer(orderId: orderId, customerName: customerName);
+    final orderId = order.orderId;
+    startOrderBuzzer(orderId: orderId, customerName: order.customerName);
 
     if (!_isNativeAndroid && !kIsWeb) {
       showPersistentOrderNotification(
         title: 'NEW ORDER RECEIVED!',
-        body: 'Order #$orderId from $customerName. Tap to accept or reject.',
+        body: 'Order #$orderId from ${order.customerName}. Tap to accept or reject.',
         notificationId: _persistentOrderNotifId,
       );
     }
@@ -339,93 +341,27 @@ class NotificationBuzzerService {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.pureWhite,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: AppColors.pureBlack, width: 2),
-        ),
-        title: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(
-                color: AppColors.pureBlack,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.notifications_active_rounded,
-                size: 40,
-                color: AppColors.pureWhite,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'NEW ORDER RECEIVED',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.pureBlack,
-                letterSpacing: 0.4,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Order #$orderId from $customerName',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.pureBlack,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Alert ringtone will continue until the order is accepted or rejected.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
-            ),
-          ],
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.errorRedDark,
-              backgroundColor: AppColors.errorRedBg,
-              side: const BorderSide(color: AppColors.errorRedBorder, width: 1.2),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () {
-              if (_activeDialogOrderId == orderId) _activeDialogOrderId = null;
-              Navigator.pop(ctx);
-              if (onReject != null) onReject();
-            },
-            child: const Text('Reject', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.successGreen,
-              foregroundColor: AppColors.pureWhite,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            icon: const Icon(Icons.soup_kitchen_rounded, size: 18),
-            label: const Text('Accept Order', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            onPressed: () {
-              if (_activeDialogOrderId == orderId) _activeDialogOrderId = null;
-              Navigator.pop(ctx);
-              if (onAccept != null) onAccept();
-            },
-          ),
-        ],
+      builder: (ctx) => IncomingOrderDialog(
+        order: order,
+        restaurantName: restaurantName,
+        pendingCount: pendingCount,
+        onToggleMute: (muted) {
+          if (muted) {
+            stopOrderBuzzer();
+          } else {
+            startOrderBuzzer(orderId: orderId, customerName: order.customerName);
+          }
+        },
+        onAccept: (prepMinutes) {
+          if (_activeDialogOrderId == orderId) _activeDialogOrderId = null;
+          Navigator.pop(ctx);
+          if (onAccept != null) onAccept(prepMinutes);
+        },
+        onReject: () {
+          if (_activeDialogOrderId == orderId) _activeDialogOrderId = null;
+          Navigator.pop(ctx);
+          if (onReject != null) onReject();
+        },
       ),
     ).whenComplete(() {
       if (_activeDialogOrderId == orderId) {

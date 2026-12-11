@@ -4,6 +4,7 @@ class OrderItem {
   final int quantity;
   final double unitPrice;
   final double subtotal;
+  final bool? isVeg;
 
   OrderItem({
     this.id,
@@ -11,6 +12,7 @@ class OrderItem {
     required this.quantity,
     required this.unitPrice,
     required this.subtotal,
+    this.isVeg,
   });
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
@@ -28,6 +30,7 @@ class OrderItem {
       quantity: qty,
       unitPrice: unitP,
       subtotal: subT,
+      isVeg: json['isVeg'] is bool ? json['isVeg'] as bool : null,
     );
   }
 
@@ -38,12 +41,14 @@ class OrderItem {
       'quantity': quantity,
       'unitPrice': unitPrice,
       'subtotal': subtotal,
+      if (isVeg != null) 'isVeg': isVeg,
     };
   }
 }
 
 class OrderModel {
   final String orderId;
+  final String? restaurantName;
   final String customerName;
   final String? customerPhone;
   final String? deliveryAddress;
@@ -70,6 +75,7 @@ class OrderModel {
 
   OrderModel({
     required this.orderId,
+    this.restaurantName,
     required this.customerName,
     this.customerPhone,
     this.deliveryAddress,
@@ -157,6 +163,7 @@ class OrderModel {
 
     return OrderModel(
       orderId: json['orderId']?.toString() ?? json['id']?.toString() ?? '',
+      restaurantName: json['restaurantName']?.toString(),
       customerName: json['customerName']?.toString() ?? 'Guest Customer',
       customerPhone: json['customerPhone']?.toString(),
       deliveryAddress: json['deliveryAddress']?.toString() ?? json['address']?.toString(),
@@ -214,6 +221,7 @@ class OrderModel {
 
   OrderModel copyWith({
     String? orderId,
+    String? restaurantName,
     String? customerName,
     String? customerPhone,
     String? deliveryAddress,
@@ -240,6 +248,7 @@ class OrderModel {
   }) {
     return OrderModel(
       orderId: orderId ?? this.orderId,
+      restaurantName: restaurantName ?? this.restaurantName,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
       deliveryAddress: deliveryAddress ?? this.deliveryAddress,
