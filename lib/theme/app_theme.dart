@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Minimal White & Black Monochrome Palette
+  // Minimal White & Black Monochrome Base + Semantic Green/Red Accents
   static const Color pureWhite = Color(0xFFFFFFFF);
   static const Color canvas = Color(0xFFFAFAFA);
   static const Color subtleSurface = Color(0xFFF4F4F5);
@@ -12,7 +12,18 @@ class AppColors {
   static const Color secondaryText = Color(0xFF52525B);
   static const Color mutedText = Color(0xFF71717A);
 
-  // Legacy aliases mapped to monochrome palette for seamless compatibility
+  // Semantic Green & Red Tokens
+  static const Color successGreen = Color(0xFF16A34A);
+  static const Color successGreenDark = Color(0xFF15803D);
+  static const Color successGreenBg = Color(0xFFDCFCE7);
+  static const Color successGreenBorder = Color(0xFF86EFAC);
+
+  static const Color errorRed = Color(0xFFDC2626);
+  static const Color errorRedDark = Color(0xFFB91C1C);
+  static const Color errorRedBg = Color(0xFFFEE2E2);
+  static const Color errorRedBorder = Color(0xFFFCA5A5);
+
+  // Legacy aliases
   static const Color primaryOrange = pureBlack;
   static const Color primaryAmber = charcoal;
   static const Color darkBackground = canvas;
@@ -21,13 +32,13 @@ class AppColors {
 
   static const Color statusNew = pureBlack;
   static const Color statusPreparing = charcoal;
-  static const Color statusReady = charcoal;
+  static const Color statusReady = successGreen;
   static const Color statusOut = pureBlack;
-  static const Color statusDelivered = pureBlack;
-  static const Color statusCancelled = mutedText;
+  static const Color statusDelivered = successGreen;
+  static const Color statusCancelled = errorRed;
 
-  static const Color vegGreen = pureBlack;
-  static const Color nonVegRed = charcoal;
+  static const Color vegGreen = successGreen;
+  static const Color nonVegRed = errorRed;
 }
 
 class AppTheme {
@@ -43,6 +54,7 @@ class AppTheme {
         onSecondary: AppColors.pureWhite,
         onSurface: AppColors.pureBlack,
         outline: AppColors.border,
+        error: AppColors.errorRed,
       ),
       scaffoldBackgroundColor: AppColors.canvas,
       appBarTheme: const AppBarTheme(
@@ -175,7 +187,7 @@ class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.pureBlack, width: 1.2),
+          borderSide: const BorderSide(color: AppColors.errorRed, width: 1.2),
         ),
         labelStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 13),
         hintStyle: const TextStyle(color: AppColors.mutedText, fontSize: 13),

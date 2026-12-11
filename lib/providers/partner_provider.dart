@@ -226,47 +226,6 @@ class PartnerProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void setActiveRestaurant(Restaurant restaurant) async {
-    if (_activeRestaurantId != restaurant.id) {
-      _activeRestaurantId = restaurant.id;
-      _activeRestaurantName = restaurant.name;
-
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('key_restaurant_id', _activeRestaurantId);
-        await prefs.setString('key_restaurant_name', _activeRestaurantName);
-      } catch (_) {}
-
-      _hasLoadedOrdersFirstTime = false;
-      _hasLoadedMenuFirstTime = false;
-      _hasLoadedCombosFirstTime = false;
-      _hasLoadedAnalyticsFirstTime = false;
-
-      notifyListeners();
-      refreshAll();
-    }
-  }
-
-  void setCustomRestaurantId(String customId) async {
-    if (customId.trim().isNotEmpty && _activeRestaurantId != customId.trim()) {
-      _activeRestaurantId = customId.trim();
-      _activeRestaurantName = 'Restaurant (${customId.trim().substring(0, customId.trim().length > 8 ? 8 : customId.trim().length)}...)';
-
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('key_restaurant_id', _activeRestaurantId);
-        await prefs.setString('key_restaurant_name', _activeRestaurantName);
-      } catch (_) {}
-
-      _hasLoadedOrdersFirstTime = false;
-      _hasLoadedMenuFirstTime = false;
-      _hasLoadedCombosFirstTime = false;
-      _hasLoadedAnalyticsFirstTime = false;
-
-      notifyListeners();
-      refreshAll();
-    }
-  }
 
   void setOrderStatusFilter(String status) {
     _orderStatusFilter = status;

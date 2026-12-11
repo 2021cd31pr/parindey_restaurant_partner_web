@@ -48,6 +48,13 @@ class OrderModel {
   final String? customerPhone;
   final String? deliveryAddress;
   final double totalAmount;
+  final double? foodSubtotal;
+  final double? packagingCharge;
+  final double? hotelCommissionPercent;
+  final double? hotelCommissionAmount;
+  final double? hotelNetPayout;
+  final double? couponDiscount;
+  final String? appliedCouponCode;
   final String status;
   final String? paymentMethod;
   final String? paymentStatus;
@@ -67,6 +74,13 @@ class OrderModel {
     this.customerPhone,
     this.deliveryAddress,
     required this.totalAmount,
+    this.foodSubtotal,
+    this.packagingCharge,
+    this.hotelCommissionPercent,
+    this.hotelCommissionAmount,
+    this.hotelNetPayout,
+    this.couponDiscount,
+    this.appliedCouponCode,
     required this.status,
     this.paymentMethod,
     this.paymentStatus,
@@ -83,6 +97,38 @@ class OrderModel {
 
   DateTime? get prepDeadline => prepEndsAt;
   int get prepExtensionsCount => prepExtendedCount;
+
+  /// Exact net amount the restaurant receives for this order (never shows customer-paid grand total).
+  double get restaurantPayout {
+    if (hotelNetPayout != null) {
+      return hotelNetPayout! < 0 ? 0.0 : hotelNetPayout!;
+    }
+    if (items.isNotEmpty) {
+      final itemsSum = items.fold<double>(0.0, (sum, item) => sum + item.subtotal);
+      if (itemsSum > 0) {
+        final comm = hotelCommissionAmount ?? 0.0;
+        final coupon = couponDiscount ?? 0.0;
+        final pack = packagingCharge ?? 0.0;
+        if (comm > 0 || coupon > 0 || pack > 0) {
+          final base = foodSubtotal ?? itemsSum;
+          final computed = base + pack - comm - coupon;
+          return computed < 0 ? 0.0 : computed;
+        }
+        return itemsSum;
+      }
+    }
+    if (foodSubtotal != null) {
+      final computed = foodSubtotal! + (packagingCharge ?? 0.0) - (hotelCommissionAmount ?? 0.0) - (couponDiscount ?? 0.0);
+      return computed < 0 ? 0.0 : computed;
+    }
+    return 0.0;
+  }
+
+  static double? _parseDouble(dynamic val) {
+    if (val is num) return val.toDouble();
+    if (val is String) return double.tryParse(val.trim());
+    return null;
+  }
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     var rawItems = json['items'];
@@ -114,9 +160,14 @@ class OrderModel {
       customerName: json['customerName']?.toString() ?? 'Guest Customer',
       customerPhone: json['customerPhone']?.toString(),
       deliveryAddress: json['deliveryAddress']?.toString() ?? json['address']?.toString(),
-      totalAmount: (json['totalAmount'] is num)
-          ? (json['totalAmount'] as num).toDouble()
-          : ((json['total'] is num) ? (json['total'] as num).toDouble() : 0.0),
+      totalAmount: _parseDouble(json['totalAmount'] ?? json['total']) ?? 0.0,
+      foodSubtotal: _parseDouble(json['foodSubtotal'] ?? json['food_subtotal']),
+      packagingCharge: _parseDouble(json['packagingCharge'] ?? json['packaging_charge']),
+      hotelCommissionPercent: _parseDouble(json['hotelCommissionPercent'] ?? json['hotel_commission_percent']),
+      hotelCommissionAmount: _parseDouble(json['hotelCommissionAmount'] ?? json['hotel_commission_amount']),
+      hotelNetPayout: _parseDouble(json['hotelNetPayout'] ?? json['hotel_net_payout']),
+      couponDiscount: _parseDouble(json['couponDiscount'] ?? json['coupon_discount']),
+      appliedCouponCode: json['appliedCouponCode']?.toString(),
       status: json['status']?.toString().toUpperCase() ?? 'PLACED',
       paymentMethod: json['paymentMethod']?.toString(),
       paymentStatus: json['paymentStatus']?.toString(),
@@ -139,6 +190,13 @@ class OrderModel {
       if (customerPhone != null) 'customerPhone': customerPhone,
       if (deliveryAddress != null) 'deliveryAddress': deliveryAddress,
       'totalAmount': totalAmount,
+      if (foodSubtotal != null) 'foodSubtotal': foodSubtotal,
+      if (packagingCharge != null) 'packagingCharge': packagingCharge,
+      if (hotelCommissionPercent != null) 'hotelCommissionPercent': hotelCommissionPercent,
+      if (hotelCommissionAmount != null) 'hotelCommissionAmount': hotelCommissionAmount,
+      if (hotelNetPayout != null) 'hotelNetPayout': hotelNetPayout,
+      if (couponDiscount != null) 'couponDiscount': couponDiscount,
+      if (appliedCouponCode != null) 'appliedCouponCode': appliedCouponCode,
       'status': status,
       if (paymentMethod != null) 'paymentMethod': paymentMethod,
       if (paymentStatus != null) 'paymentStatus': paymentStatus,
@@ -147,10 +205,10 @@ class OrderModel {
       if (deliveryPartnerName != null) 'deliveryPartnerName': deliveryPartnerName,
       if (deliveryPartnerPhone != null) 'deliveryPartnerPhone': deliveryPartnerPhone,
       'prepTimeMinutes': prepTimeMinutes,
-      if (prepEndsAt != null) 'prepEndsAt': prepEndsAt!.toUtc().toIso8601String(),
+      if (prepEndsAt != null) 'prepEndsAt': prepEndsAt!.toIso8601String(),
       'prepExtendedCount': prepExtendedCount,
       if (remainingPrepSeconds != null) 'remainingPrepSeconds': remainingPrepSeconds,
-      'items': items.map((i) => i.toJson()).toList(),
+      'items': items.map((e) => e.toJson()).toList(),
     };
   }
 
@@ -160,6 +218,13 @@ class OrderModel {
     String? customerPhone,
     String? deliveryAddress,
     double? totalAmount,
+    double? foodSubtotal,
+    double? packagingCharge,
+    double? hotelCommissionPercent,
+    double? hotelCommissionAmount,
+    double? hotelNetPayout,
+    double? couponDiscount,
+    String? appliedCouponCode,
     String? status,
     String? paymentMethod,
     String? paymentStatus,
@@ -179,6 +244,13 @@ class OrderModel {
       customerPhone: customerPhone ?? this.customerPhone,
       deliveryAddress: deliveryAddress ?? this.deliveryAddress,
       totalAmount: totalAmount ?? this.totalAmount,
+      foodSubtotal: foodSubtotal ?? this.foodSubtotal,
+      packagingCharge: packagingCharge ?? this.packagingCharge,
+      hotelCommissionPercent: hotelCommissionPercent ?? this.hotelCommissionPercent,
+      hotelCommissionAmount: hotelCommissionAmount ?? this.hotelCommissionAmount,
+      hotelNetPayout: hotelNetPayout ?? this.hotelNetPayout,
+      couponDiscount: couponDiscount ?? this.couponDiscount,
+      appliedCouponCode: appliedCouponCode ?? this.appliedCouponCode,
       status: status ?? this.status,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       paymentStatus: paymentStatus ?? this.paymentStatus,

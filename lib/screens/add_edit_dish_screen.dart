@@ -253,7 +253,7 @@ class _AddEditDishScreenState extends State<AddEditDishScreen> {
                               showCheckmark: false,
                               avatar: Icon(
                                 Icons.circle,
-                                color: _isVeg ? AppColors.pureWhite : AppColors.pureBlack,
+                                color: _isVeg ? AppColors.pureWhite : AppColors.successGreen,
                                 size: 12,
                               ),
                               label: Text(
@@ -264,9 +264,9 @@ class _AddEditDishScreenState extends State<AddEditDishScreen> {
                                 ),
                               ),
                               selected: _isVeg,
-                              selectedColor: AppColors.pureBlack,
+                              selectedColor: AppColors.successGreen,
                               backgroundColor: AppColors.subtleSurface,
-                              side: BorderSide(color: _isVeg ? AppColors.pureBlack : AppColors.border),
+                              side: BorderSide(color: _isVeg ? AppColors.successGreen : AppColors.border),
                               onSelected: (selected) {
                                 if (selected) setState(() => _isVeg = true);
                               },
@@ -278,7 +278,7 @@ class _AddEditDishScreenState extends State<AddEditDishScreen> {
                               showCheckmark: false,
                               avatar: Icon(
                                 Icons.circle_outlined,
-                                color: !_isVeg ? AppColors.pureWhite : AppColors.pureBlack,
+                                color: !_isVeg ? AppColors.pureWhite : AppColors.errorRed,
                                 size: 12,
                               ),
                               label: Text(
@@ -289,9 +289,9 @@ class _AddEditDishScreenState extends State<AddEditDishScreen> {
                                 ),
                               ),
                               selected: !_isVeg,
-                              selectedColor: AppColors.pureBlack,
+                              selectedColor: AppColors.errorRed,
                               backgroundColor: AppColors.subtleSurface,
-                              side: BorderSide(color: !_isVeg ? AppColors.pureBlack : AppColors.border),
+                              side: BorderSide(color: !_isVeg ? AppColors.errorRed : AppColors.border),
                               onSelected: (selected) {
                                 if (selected) setState(() => _isVeg = false);
                               },

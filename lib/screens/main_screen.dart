@@ -4,7 +4,6 @@ import '../providers/partner_provider.dart';
 import '../services/notification_buzzer_service.dart';
 import '../services/firebase_messaging_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/restaurant_selector_dialog.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'live_orders_tab.dart';
@@ -156,40 +155,31 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ],
             ),
             const SizedBox(height: 3),
-            GestureDetector(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const RestaurantSelectorDialog(),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.subtleSurface,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.border),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: provider.isAcceptingOrders ? AppColors.successGreen : AppColors.errorRed,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        provider.activeRestaurantName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.pureBlack,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    provider.activeRestaurantName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.secondaryText,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.arrow_drop_down, size: 15, color: AppColors.pureBlack),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -207,7 +197,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
-                        color: AppColors.pureBlack,
+                        color: AppColors.errorRed,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
@@ -287,8 +277,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                color: AppColors.pureBlack,
-                border: Border(bottom: BorderSide(color: AppColors.border)),
+                color: AppColors.errorRedBg,
+                border: Border(bottom: BorderSide(color: AppColors.errorRedBorder)),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               child: Center(
@@ -296,18 +286,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   constraints: const BoxConstraints(maxWidth: 1100),
                   child: Row(
                     children: [
-                      const Icon(Icons.pause_circle_filled_rounded, color: AppColors.pureWhite, size: 18),
+                      const Icon(Icons.pause_circle_filled_rounded, color: AppColors.errorRedDark, size: 18),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
                           'Shop is currently NOT taking orders',
-                          style: TextStyle(color: AppColors.pureWhite, fontWeight: FontWeight.w700, fontSize: 12),
+                          style: TextStyle(color: AppColors.errorRedDark, fontWeight: FontWeight.w700, fontSize: 12),
                         ),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
-                          backgroundColor: AppColors.pureWhite,
-                          foregroundColor: AppColors.pureBlack,
+                          backgroundColor: AppColors.successGreen,
+                          foregroundColor: AppColors.pureWhite,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,

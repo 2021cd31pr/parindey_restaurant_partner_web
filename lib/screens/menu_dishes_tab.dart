@@ -161,16 +161,19 @@ class MenuDishesTab extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                     decoration: BoxDecoration(
-                      color: dish.isVeg ? AppColors.pureWhite : AppColors.pureBlack,
+                      color: dish.isVeg ? AppColors.successGreenBg : AppColors.errorRedBg,
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.pureBlack, width: 1),
+                      border: Border.all(
+                        color: dish.isVeg ? AppColors.successGreenBorder : AppColors.errorRedBorder,
+                        width: 1,
+                      ),
                     ),
                     child: Text(
                       dish.isVeg ? 'VEG' : 'NON-VEG',
                       style: TextStyle(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,
-                        color: dish.isVeg ? AppColors.pureBlack : AppColors.pureWhite,
+                        color: dish.isVeg ? AppColors.successGreenDark : AppColors.errorRedDark,
                       ),
                     ),
                   ),
@@ -205,11 +208,13 @@ class MenuDishesTab extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: dish.available ? AppColors.pureBlack : AppColors.mutedText,
+                              color: dish.available ? AppColors.successGreenDark : AppColors.errorRed,
                             ),
                           ),
                           Switch(
                             value: dish.available,
+                            activeTrackColor: AppColors.successGreen,
+                            activeThumbColor: AppColors.pureWhite,
                             onChanged: (val) {
                               provider.toggleDishAvailability(dish);
                             },
@@ -253,7 +258,7 @@ class MenuDishesTab extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.pureBlack,
+                            color: AppColors.successGreen,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -313,6 +318,10 @@ class MenuDishesTab extends StatelessWidget {
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                         ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.errorRed,
+                            foregroundColor: AppColors.pureWhite,
+                          ),
                           onPressed: () {
                             Navigator.pop(ctx);
                             provider.deleteDish(dish.id);
@@ -339,9 +348,9 @@ class MenuDishesTab extends StatelessWidget {
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete_outline, color: AppColors.pureBlack, size: 18),
+                      Icon(Icons.delete_outline, color: AppColors.errorRed, size: 18),
                       SizedBox(width: 8),
-                      Text('Delete', style: TextStyle(color: AppColors.pureBlack)),
+                      Text('Delete', style: TextStyle(color: AppColors.errorRed, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),

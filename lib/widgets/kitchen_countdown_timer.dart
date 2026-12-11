@@ -92,9 +92,9 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
     final minutes = (absSecs ~/ 60).toString().padLeft(2, '0');
     final seconds = (absSecs % 60).toString().padLeft(2, '0');
 
-    final Color bgColor = isDelayed ? AppColors.pureBlack : AppColors.subtleSurface;
-    final Color fgColor = isDelayed ? AppColors.pureWhite : AppColors.pureBlack;
-    final Color subColor = isDelayed ? Colors.white70 : AppColors.secondaryText;
+    final Color bgColor = isDelayed ? AppColors.errorRedBg : AppColors.subtleSurface;
+    final Color fgColor = isDelayed ? AppColors.errorRedDark : AppColors.pureBlack;
+    final Color subColor = isDelayed ? AppColors.errorRed : AppColors.secondaryText;
 
     return Container(
       padding: const EdgeInsets.all(11),
@@ -102,7 +102,7 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
         color: bgColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDelayed ? AppColors.pureBlack : AppColors.border,
+          color: isDelayed ? AppColors.errorRedBorder : AppColors.border,
           width: 1,
         ),
       ),
@@ -134,9 +134,9 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
-                                color: isDelayed ? Colors.white24 : AppColors.pureWhite,
+                                color: AppColors.pureWhite,
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: isDelayed ? Colors.white30 : AppColors.border),
+                                border: Border.all(color: isDelayed ? AppColors.errorRedBorder : AppColors.border),
                               ),
                               child: Text(
                                 '+5m (x${widget.order.prepExtendedCount})',
@@ -167,19 +167,19 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
           const SizedBox(width: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDelayed ? AppColors.pureWhite : AppColors.pureBlack,
-              foregroundColor: isDelayed ? AppColors.pureBlack : AppColors.pureWhite,
+              backgroundColor: isDelayed ? AppColors.errorRed : AppColors.pureBlack,
+              foregroundColor: AppColors.pureWhite,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               minimumSize: Size.zero,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             icon: _isExtending
-                ? SizedBox(
+                ? const SizedBox(
                     width: 12,
                     height: 12,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: isDelayed ? AppColors.pureBlack : AppColors.pureWhite,
+                      color: AppColors.pureWhite,
                     ),
                   )
                 : const Icon(Icons.add_alarm_rounded, size: 14),

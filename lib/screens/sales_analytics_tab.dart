@@ -7,28 +7,36 @@ import '../theme/app_theme.dart';
 class SalesAnalyticsTab extends StatelessWidget {
   const SalesAnalyticsTab({Key? key}) : super(key: key);
 
+  String _formatRupees(double amount) {
+    final isWhole = (amount - amount.roundToDouble()).abs() < 0.005;
+    final fmt = NumberFormat.currency(symbol: '\u20B9', decimalDigits: isWhole ? 0 : 2);
+    return fmt.format(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
-    final currencyFormatter = NumberFormat.currency(symbol: '\u20B9', decimalDigits: 0);
     final stats = provider.salesAnalytics;
     final screenWidth = MediaQuery.of(context).size.width;
-    final gridColumns = screenWidth >= 850 ? 4 : 2;
+    final int gridColumns = screenWidth >= 850 ? 4 : 2;
+    final double ratingVal = stats?.rating ?? 4.5;
+    final Color starColor = ratingVal >= 4.0
+        ? AppColors.successGreen
+        : (ratingVal < 3.0 ? AppColors.errorRed : Colors.amber);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: RefreshIndicator(
         onRefresh: () => provider.fetchSalesAnalytics(),
         color: AppColors.pureBlack,
-        child: (provider.isLoadingAnalytics && provider.salesAnalytics == null)
+        child: (provider.isLoadingAnalytics && stats == null)
             ? const Center(child: CircularProgressIndicator(color: AppColors.pureBlack))
             : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Minimal Monochrome Black Overview Header
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
@@ -46,23 +54,21 @@ class SalesAnalyticsTab extends StatelessWidget {
                                 child: Text(
                                   stats?.restaurantName ?? provider.activeRestaurantName,
                                   style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
                                     color: AppColors.pureWhite,
-                                    letterSpacing: -0.3,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: AppColors.charcoal,
+                                  color: Colors.white12,
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.white24),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.star_rounded, color: AppColors.pureWhite, size: 17),
+                                    Icon(Icons.star_rounded, color: starColor, size: 17),
                                     const SizedBox(width: 4),
                                     Text(
                                       '${stats?.rating ?? 4.5} (${stats?.ratingCount ?? 0})',
@@ -79,7 +85,7 @@ class SalesAnalyticsTab extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'Live Restaurant Business Dashboard',
+                            'Your Net Restaurant Payouts (Excludes Cancelled Orders & Customer Fees)',
                             style: TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                         ],
@@ -96,23 +102,23 @@ class SalesAnalyticsTab extends StatelessWidget {
                       childAspectRatio: screenWidth >= 850 ? 1.55 : 1.45,
                       children: [
                         _buildSummaryCard(
-                          title: "Today's Sales",
-                          amount: currencyFormatter.format(stats?.dailySales ?? 0),
+                          title: "Today's Payout",
+                          amount: _formatRupees(stats?.dailySales ?? 0),
                           icon: Icons.today_rounded,
                         ),
                         _buildSummaryCard(
-                          title: 'Weekly Sales',
-                          amount: currencyFormatter.format(stats?.weeklySales ?? 0),
+                          title: 'Weekly Payout',
+                          amount: _formatRupees(stats?.weeklySales ?? 0),
                           icon: Icons.calendar_view_week_rounded,
                         ),
                         _buildSummaryCard(
-                          title: 'Monthly Sales',
-                          amount: currencyFormatter.format(stats?.monthlySales ?? 0),
+                          title: 'Monthly Payout',
+                          amount: _formatRupees(stats?.monthlySales ?? 0),
                           icon: Icons.calendar_month_rounded,
                         ),
                         _buildSummaryCard(
-                          title: 'Total Revenue',
-                          amount: currencyFormatter.format(stats?.totalRevenue ?? 0),
+                          title: 'Total Earnings',
+                          amount: _formatRupees(stats?.totalRevenue ?? 0),
                           icon: Icons.account_balance_wallet_rounded,
                         ),
                       ],
@@ -172,8 +178,12 @@ class SalesAnalyticsTab extends StatelessWidget {
                                 ),
                               ),
                               subtitle: Text(
-                                'Unit Price: ${currencyFormatter.format(topDish.price)}',
-                                style: const TextStyle(fontSize: 12, color: AppColors.mutedText),
+                                'Your Price: ${_formatRupees(topDish.price)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.successGreenDark,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               trailing: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -231,7 +241,14 @@ class SalesAnalyticsTab extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(icon, color: AppColors.pureBlack, size: 20),
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: AppColors.successGreenBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: AppColors.successGreenDark, size: 17),
+              ),
             ],
           ),
           FittedBox(
@@ -241,7 +258,7 @@ class SalesAnalyticsTab extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                color: AppColors.pureBlack,
+                color: AppColors.successGreen,
                 letterSpacing: -0.4,
               ),
             ),

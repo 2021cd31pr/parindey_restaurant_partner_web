@@ -124,7 +124,7 @@ class CombosTab extends StatelessWidget {
                       Text(
                         combo.available ? 'Active Deal' : 'Disabled',
                         style: TextStyle(
-                          color: combo.available ? AppColors.pureBlack : AppColors.mutedText,
+                          color: combo.available ? AppColors.successGreenDark : AppColors.errorRed,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -132,6 +132,8 @@ class CombosTab extends StatelessWidget {
                       const SizedBox(width: 4),
                       Switch(
                         value: combo.available,
+                        activeTrackColor: AppColors.successGreen,
+                        activeThumbColor: AppColors.pureWhite,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onChanged: (_) => provider.toggleComboAvailability(combo),
                       ),
@@ -161,7 +163,7 @@ class CombosTab extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: AppColors.pureBlack),
+                      icon: const Icon(Icons.delete_outline, color: AppColors.errorRed),
                       onPressed: () {
                         showDialog(
                           context: context,
@@ -171,6 +173,10 @@ class CombosTab extends StatelessWidget {
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                               ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.errorRed,
+                                  foregroundColor: AppColors.pureWhite,
+                                ),
                                 onPressed: () {
                                   Navigator.pop(ctx);
                                   provider.deleteCombo(combo.id);

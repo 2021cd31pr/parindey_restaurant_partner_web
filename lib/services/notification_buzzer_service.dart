@@ -396,8 +396,9 @@ class NotificationBuzzerService {
         actions: [
           OutlinedButton(
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.pureBlack,
-              side: const BorderSide(color: AppColors.pureBlack, width: 1.2),
+              foregroundColor: AppColors.errorRedDark,
+              backgroundColor: AppColors.errorRedBg,
+              side: const BorderSide(color: AppColors.errorRedBorder, width: 1.2),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -411,7 +412,7 @@ class NotificationBuzzerService {
           const SizedBox(width: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.pureBlack,
+              backgroundColor: AppColors.successGreen,
               foregroundColor: AppColors.pureWhite,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

@@ -77,17 +77,27 @@ class StatusBadge extends StatelessWidget {
     final upper = status.toUpperCase();
     final isUrgent = upper == 'PLACED' || upper == 'NEW';
     final isCancelled = upper == 'CANCELLED';
-    final isDelivered = upper == 'DELIVERED';
+    final isPositive = upper == 'DELIVERED' ||
+        upper == 'READY_FOR_PICKUP' ||
+        upper == 'READY' ||
+        upper == 'ACCEPTED' ||
+        upper == 'CONFIRMED';
 
     final Color bgColor = isUrgent
         ? AppColors.pureBlack
-        : (isDelivered ? AppColors.subtleSurface : AppColors.pureWhite);
+        : (isCancelled
+            ? AppColors.errorRedBg
+            : (isPositive ? AppColors.successGreenBg : AppColors.pureWhite));
     final Color fgColor = isUrgent
         ? AppColors.pureWhite
-        : (isCancelled ? AppColors.mutedText : AppColors.pureBlack);
+        : (isCancelled
+            ? AppColors.errorRedDark
+            : (isPositive ? AppColors.successGreenDark : AppColors.pureBlack));
     final Color borderColor = isUrgent
         ? AppColors.pureBlack
-        : (isCancelled ? AppColors.border : AppColors.pureBlack);
+        : (isCancelled
+            ? AppColors.errorRedBorder
+            : (isPositive ? AppColors.successGreenBorder : AppColors.pureBlack));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
