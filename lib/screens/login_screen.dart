@@ -58,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(provider.loginError!),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: AppColors.pureBlack,
         ),
       );
     }
@@ -77,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             const Text(
               'Enter the registered mobile phone number you used during shop registration:',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -94,7 +94,6 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryOrange),
             onPressed: () {
               final phone = phoneController.text.trim();
               if (phone.isNotEmpty) {
@@ -118,73 +117,60 @@ class _LoginScreenState extends State<LoginScreen> {
     final provider = Provider.of<PartnerProvider>(context);
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF1E1E1E),
-              Color(0xFF121212),
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // App Brand Logo & Header
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
                     child: Image.asset(
                       'assets/images/app_logo.png',
-                      height: 120,
+                      height: 96,
                       fit: BoxFit.contain,
                       errorBuilder: (ctx, err, stack) => Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColors.primaryOrange.withValues(alpha: 0.15),
-                          border: Border.all(color: AppColors.primaryOrange.withValues(alpha: 0.4), width: 2),
+                          color: AppColors.pureWhite,
+                          border: Border.all(color: AppColors.border, width: 1.5),
                         ),
                         child: const Icon(
-                          Icons.local_fire_department_rounded,
-                          size: 64,
-                          color: AppColors.primaryOrange,
+                          Icons.storefront_rounded,
+                          size: 48,
+                          color: AppColors.pureBlack,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   const Text(
                     'Parindey Partner',
                     style: TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                      color: AppColors.pureBlack,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const Text(
                     'Restaurant Owner Partner Portal',
                     style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white60,
+                      fontSize: 13,
+                      color: AppColors.mutedText,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
 
                   // Login Card Container
                   Card(
-                    color: AppColors.darkCard,
-                    elevation: 6,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Form(
@@ -195,13 +181,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             const Text(
                               'Sign In to Manage Kitchen',
                               style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.pureBlack,
                               ),
                             ),
                             const SizedBox(height: 18),
 
-                            // Username Field
                             TextFormField(
                               controller: _usernameController,
                               textInputAction: TextInputAction.next,
@@ -219,7 +205,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 16),
 
-                            // Password Field
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
@@ -227,80 +212,48 @@ class _LoginScreenState extends State<LoginScreen> {
                               onFieldSubmitted: (_) => _handleLogin(),
                               decoration: InputDecoration(
                                 labelText: 'Password *',
-                                hintText: 'Enter owner password',
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                                    color: Colors.white54,
+                                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    color: AppColors.mutedText,
                                   ),
                                   onPressed: () {
-                                    setState(() => _obscurePassword = !_obscurePassword);
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
                                   },
                                 ),
                               ),
                               validator: (val) {
-                                if (val == null || val.trim().isEmpty) {
+                                if (val == null || val.isEmpty) {
                                   return 'Password is required';
                                 }
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 22),
 
-                            // Error text banner
-                            if (provider.loginError != null) ...[
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.redAccent.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
-                                ),
-                                child: Text(
-                                  provider.loginError!,
-                                  style: const TextStyle(color: Colors.redAccent, fontSize: 13),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-
-                            // Login Action Button
                             SizedBox(
                               width: double.infinity,
-                              height: 50,
+                              height: 48,
                               child: ElevatedButton(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primaryOrange,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  elevation: 2,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 ),
                                 onPressed: provider.isLoggingIn ? null : _handleLogin,
                                 child: provider.isLoggingIn
                                     ? const SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                          color: Colors.white,
-                                        ),
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(color: AppColors.pureWhite, strokeWidth: 2.2),
                                       )
                                     : const Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Text(
-                                            'Login to Dashboard',
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
+                                          Text('Sign In', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                                           SizedBox(width: 8),
-                                          Icon(Icons.arrow_forward_rounded, size: 20),
+                                          Icon(Icons.arrow_forward, size: 18),
                                         ],
                                       ),
                               ),
@@ -311,22 +264,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
-                  // Prominent Sign-Up Button
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryOrange,
-                        side: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        side: const BorderSide(color: AppColors.pureBlack, width: 1.2),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: const Icon(Icons.storefront_rounded),
+                      icon: const Icon(Icons.storefront_rounded, size: 18),
                       label: const Text(
                         'New Restaurant Partner? Register Your Shop',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
                       onPressed: () {
                         Navigator.of(context).push(
@@ -336,20 +287,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // Check Application Status Link
                   TextButton.icon(
-                    icon: const Icon(Icons.search, size: 16, color: AppColors.primaryAmber),
+                    icon: const Icon(Icons.search, size: 16, color: AppColors.pureBlack),
                     label: const Text(
                       'Already Applied? Check Application Status',
-                      style: TextStyle(color: AppColors.primaryAmber, fontSize: 12, decoration: TextDecoration.underline),
+                      style: TextStyle(
+                        color: AppColors.pureBlack,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                      ),
                     ),
                     onPressed: _showStatusDialog,
                   ),
 
                   const SizedBox(height: 16),
-                  const Text('Quick Demo Accounts:', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  const Text('Quick Demo Accounts:', style: TextStyle(color: AppColors.mutedText, fontSize: 12)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 10,
@@ -357,9 +312,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     alignment: WrapAlignment.center,
                     children: [
                       ActionChip(
-                        avatar: const Icon(Icons.storefront, size: 16, color: AppColors.primaryOrange),
-                        label: const Text('Rahul Partner'),
-                        backgroundColor: AppColors.darkSurface,
+                        avatar: const Icon(Icons.storefront, size: 15, color: AppColors.pureBlack),
+                        label: const Text('Rahul Partner', style: TextStyle(color: AppColors.pureBlack, fontSize: 12)),
+                        backgroundColor: AppColors.pureWhite,
+                        side: const BorderSide(color: AppColors.border),
                         onPressed: () {
                           setState(() {
                             _usernameController.text = 'rahul';
@@ -368,9 +324,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         },
                       ),
                       ActionChip(
-                        avatar: const Icon(Icons.storefront, size: 16, color: AppColors.primaryAmber),
-                        label: const Text('Pranjal Partner'),
-                        backgroundColor: AppColors.darkSurface,
+                        avatar: const Icon(Icons.storefront, size: 15, color: AppColors.pureBlack),
+                        label: const Text('Pranjal Partner', style: TextStyle(color: AppColors.pureBlack, fontSize: 12)),
+                        backgroundColor: AppColors.pureWhite,
+                        side: const BorderSide(color: AppColors.border),
                         onPressed: () {
                           setState(() {
                             _usernameController.text = 'pranjal';

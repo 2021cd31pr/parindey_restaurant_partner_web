@@ -35,6 +35,11 @@ class PartnerProvider with ChangeNotifier {
   String _activeRestaurantId = 'aec9b667-4f70-4e11-8551-231d6e1879d8';
   String _activeRestaurantName = 'Parindey Restaurant';
   List<Restaurant> _availableRestaurants = [];
+  bool _isAcceptingOrders = true;
+  bool _isTogglingAvailability = false;
+
+  bool get isAcceptingOrders => _isAcceptingOrders;
+  bool get isTogglingAvailability => _isTogglingAvailability;
 
   String get activeRestaurantId => _activeRestaurantId;
   String get activeRestaurantName => _activeRestaurantName;
@@ -119,6 +124,7 @@ class PartnerProvider with ChangeNotifier {
       final savedName = prefs.getString('key_restaurant_name');
       final savedToken = prefs.getString('key_access_token');
       final savedCity = prefs.getString('key_city_name');
+      _isAcceptingOrders = prefs.getBool('key_accepting_orders') ?? true;
 
       if (savedLoggedIn || (savedId != null && savedId.isNotEmpty)) {
         _isLoggedIn = true;
@@ -160,6 +166,7 @@ class PartnerProvider with ChangeNotifier {
           : 'Parindey Restaurant';
       _cityName = auth.cityName;
       _accessToken = auth.accessToken;
+      _isAcceptingOrders = auth.acceptingOrders;
       _isLoggedIn = true;
 
       // Persist in SharedPreferences safely
@@ -170,6 +177,7 @@ class PartnerProvider with ChangeNotifier {
         await prefs.setString('key_restaurant_name', _activeRestaurantName);
         if (_cityName != null) await prefs.setString('key_city_name', _cityName!);
         if (_accessToken != null) await prefs.setString('key_access_token', _accessToken!);
+        await prefs.setBool('key_accepting_orders', _isAcceptingOrders);
       } catch (_) {}
 
       _isLoggingIn = false;
@@ -191,6 +199,8 @@ class PartnerProvider with ChangeNotifier {
 
   Future<void> logout() async {
     stopLiveOrderStream();
+    NotificationBuzzerService.stopOrderBuzzer();
+    _isAcceptingOrders = true;
     FirebaseMessagingService.unregisterFcmToken(token: _accessToken);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -287,6 +297,7 @@ class PartnerProvider with ChangeNotifier {
           orElse: () => list.first,
         );
         _activeRestaurantName = currentMatch.name;
+        _isAcceptingOrders = currentMatch.acceptingOrders;
       }
     } catch (_) {}
     notifyListeners();
@@ -306,10 +317,57 @@ class PartnerProvider with ChangeNotifier {
       fetchOrders(silent: silent),
       fetchSalesAnalytics(silent: silent),
       fetchNotifications(silent: silent),
+      fetchAvailability(silent: true),
     ]);
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<void> fetchAvailability({bool silent = true}) async {
+    if (_activeRestaurantId.isEmpty) return;
+    try {
+      final status = await _apiService.fetchRestaurantAvailability(_activeRestaurantId, token: _accessToken);
+      if (_isAcceptingOrders != status) {
+        _isAcceptingOrders = status;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('key_accepting_orders', _isAcceptingOrders);
+        } catch (_) {}
+        notifyListeners();
+      }
+    } catch (_) {
+      if (!silent) rethrow;
+    }
+  }
+
+  Future<bool> toggleAcceptingOrders(bool acceptingOrders) async {
+    if (_isTogglingAvailability || _activeRestaurantId.isEmpty) return false;
+    final previous = _isAcceptingOrders;
+    _isTogglingAvailability = true;
+    _isAcceptingOrders = acceptingOrders;
+    notifyListeners();
+
+    try {
+      final updated = await _apiService.updateRestaurantAvailability(
+        _activeRestaurantId,
+        acceptingOrders,
+        token: _accessToken,
+      );
+      _isAcceptingOrders = updated;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('key_accepting_orders', _isAcceptingOrders);
+      } catch (_) {}
+      return true;
+    } catch (e) {
+      _isAcceptingOrders = previous;
+      _errorMessage = 'Failed to update store status: ${e.toString().replaceAll('PartnerApiException: ', '')}';
+      return false;
+    } finally {
+      _isTogglingAvailability = false;
+      notifyListeners();
+    }
   }
 
   // --- Notifications ---
@@ -737,6 +795,12 @@ class PartnerProvider with ChangeNotifier {
       fetchCategoriesAndDishes(silent: true);
     } else if (eventType == 'COMBO_UPDATED') {
       fetchCombos(silent: true);
+    } else if (eventType == 'AVAILABILITY_UPDATED') {
+      if (payload is Map<String, dynamic> && payload['acceptingOrders'] is bool) {
+        _isAcceptingOrders = payload['acceptingOrders'] as bool;
+        notifyListeners();
+      }
+      fetchAvailability(silent: true);
     } else {
       // NOTIFICATION Event
       fetchOrders(silent: true);
@@ -789,8 +853,22 @@ class PartnerProvider with ChangeNotifier {
 
       _orders = latestOrders;
       _hasLoadedOrdersFirstTime = true;
+      await _syncTruePendingBuzzer(_orders);
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<void> _syncTruePendingBuzzer(List<OrderModel> currentOrders) async {
+    if (_orderStatusFilter == 'ALL') {
+      await NotificationBuzzerService.syncPendingOrdersBuzzer(currentOrders);
+      return;
+    }
+    try {
+      final allOrders = await _apiService.fetchOrders(_activeRestaurantId, token: _accessToken);
+      await NotificationBuzzerService.syncPendingOrdersBuzzer(allOrders);
+    } catch (_) {
+      await NotificationBuzzerService.syncPendingOrdersBuzzer(currentOrders);
+    }
   }
 
   Future<void> fetchOrders({bool silent = false}) async {
@@ -807,6 +885,7 @@ class PartnerProvider with ChangeNotifier {
       );
       _orders = results;
       _hasLoadedOrdersFirstTime = true;
+      await _syncTruePendingBuzzer(_orders);
     } catch (e) {
       _errorMessage = 'Failed to fetch orders: ${e.toString()}';
     } finally {
@@ -816,7 +895,6 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<bool> acceptOrder(String orderId) async {
-    NotificationBuzzerService.stopOrderBuzzer();
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
 
@@ -827,6 +905,7 @@ class PartnerProvider with ChangeNotifier {
         prepTimeMinutes: 10,
         prepEndsAt: fallbackDeadline,
       );
+      await _syncTruePendingBuzzer(_orders);
       notifyListeners();
     }
 
@@ -834,12 +913,16 @@ class PartnerProvider with ChangeNotifier {
       final updated = await _apiService.acceptOrder(_activeRestaurantId, orderId, token: _accessToken);
       if (idx != -1) {
         _orders[idx] = updated;
+        await _syncTruePendingBuzzer(_orders);
         notifyListeners();
+      } else {
+        await fetchOrders(silent: true);
       }
       return true;
     } catch (e) {
       if (idx != -1 && previousOrder != null) {
         _orders[idx] = previousOrder;
+        await _syncTruePendingBuzzer(_orders);
         notifyListeners();
       }
       return false;
@@ -877,23 +960,25 @@ class PartnerProvider with ChangeNotifier {
   }
 
   Future<bool> updateOrderStatus(String orderId, String nextStatus) async {
-    if (nextStatus.toUpperCase() == 'CANCELLED' || nextStatus.toUpperCase() == 'ACCEPTED') {
-      NotificationBuzzerService.stopOrderBuzzer();
-    }
     final idx = _orders.indexWhere((o) => o.orderId == orderId);
     final previousOrder = idx != -1 ? _orders[idx] : null;
 
     if (idx != -1) {
       _orders[idx] = _orders[idx].copyWith(status: nextStatus);
+      await _syncTruePendingBuzzer(_orders);
       notifyListeners();
     }
 
     try {
       await _apiService.updateOrderStatus(_activeRestaurantId, orderId, nextStatus, token: _accessToken);
+      if (idx == -1) {
+        await fetchOrders(silent: true);
+      }
       return true;
     } catch (e) {
       if (idx != -1 && previousOrder != null) {
         _orders[idx] = previousOrder;
+        await _syncTruePendingBuzzer(_orders);
         notifyListeners();
       }
       return false;

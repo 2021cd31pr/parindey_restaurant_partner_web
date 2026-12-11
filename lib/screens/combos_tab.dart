@@ -12,35 +12,36 @@ class CombosTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
-    final currencyFormatter = NumberFormat.currency(symbol: '₹', decimalDigits: 0);
+    final currencyFormatter = NumberFormat.currency(symbol: '\u20B9', decimalDigits: 0);
 
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       body: RefreshIndicator(
         onRefresh: () => provider.fetchCombos(),
-        color: AppColors.primaryOrange,
+        color: AppColors.pureBlack,
         child: (provider.isLoadingCombos && provider.combos.isEmpty)
-            ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
+            ? const Center(child: CircularProgressIndicator(color: AppColors.pureBlack))
             : provider.combos.isEmpty
-                ? Center(
+                ? const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.local_offer_outlined, size: 64, color: Colors.grey[600]),
-                        const SizedBox(height: 12),
-                        const Text(
+                        Icon(Icons.local_offer_outlined, size: 56, color: AppColors.mutedText),
+                        SizedBox(height: 12),
+                        Text(
                           'No combo deals configured',
-                          style: TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 17, color: AppColors.pureBlack, fontWeight: FontWeight.w700),
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
+                        SizedBox(height: 6),
+                        Text(
                           'Create special meal combos & promotional discounts',
-                          style: TextStyle(fontSize: 12, color: Colors.white38),
+                          style: TextStyle(fontSize: 12, color: AppColors.mutedText),
                         ),
                       ],
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 88),
                     itemCount: provider.combos.length,
                     itemBuilder: (context, index) {
                       final combo = provider.combos[index];
@@ -49,9 +50,10 @@ class CombosTab extends StatelessWidget {
                   ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primaryOrange,
+        backgroundColor: AppColors.pureBlack,
+        foregroundColor: AppColors.pureWhite,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Combo Deal', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: const Text('Add Combo Deal', style: TextStyle(fontWeight: FontWeight.w700)),
         onPressed: () {
           showDialog(
             context: context,
@@ -69,23 +71,22 @@ class CombosTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Banner Image with discount badge
           Stack(
             children: [
               Container(
-                height: 140,
+                height: 150,
                 width: double.infinity,
-                color: AppColors.darkSurface,
+                color: AppColors.subtleSurface,
                 child: combo.imageUrl != null && combo.imageUrl!.isNotEmpty
                     ? Image.network(
                         combo.imageUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (ctx, err, stack) => const Center(
-                          child: Icon(Icons.dinner_dining_rounded, size: 50, color: Colors.white24),
+                          child: Icon(Icons.dinner_dining_rounded, size: 48, color: AppColors.mutedText),
                         ),
                       )
                     : const Center(
-                        child: Icon(Icons.dinner_dining_rounded, size: 50, color: Colors.white24),
+                        child: Icon(Icons.dinner_dining_rounded, size: 48, color: AppColors.mutedText),
                       ),
               ),
               if (combo.discountPercentage != null && combo.discountPercentage! > 0)
@@ -95,46 +96,42 @@ class CombosTab extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent,
+                      color: AppColors.pureBlack,
                       borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black45, blurRadius: 4),
-                      ],
                     ),
                     child: Text(
                       '${combo.discountPercentage!.toStringAsFixed(0)}% OFF COMBO',
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
+                        color: AppColors.pureWhite,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10.5,
                       ),
                     ),
                   ),
                 ),
-              // Availability status tag
               Positioned(
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.black87,
+                    color: AppColors.pureWhite,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     children: [
                       Text(
                         combo.available ? 'Active Deal' : 'Disabled',
                         style: TextStyle(
-                          color: combo.available ? Colors.green : Colors.grey,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                          color: combo.available ? AppColors.pureBlack : AppColors.mutedText,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(width: 4),
                       Switch(
                         value: combo.available,
-                        activeColor: AppColors.primaryOrange,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onChanged: (_) => provider.toggleComboAvailability(combo),
                       ),
@@ -156,11 +153,15 @@ class CombosTab extends StatelessWidget {
                     Expanded(
                       child: Text(
                         combo.name,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.pureBlack,
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      icon: const Icon(Icons.delete_outline, color: AppColors.pureBlack),
                       onPressed: () {
                         showDialog(
                           context: context,
@@ -170,7 +171,6 @@ class CombosTab extends StatelessWidget {
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
                                 onPressed: () {
                                   Navigator.pop(ctx);
                                   provider.deleteCombo(combo.id);
@@ -188,19 +188,20 @@ class CombosTab extends StatelessWidget {
                   const SizedBox(height: 6),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: AppColors.darkSurface,
+                      color: AppColors.subtleSurface,
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.restaurant_menu, size: 16, color: AppColors.primaryOrange),
+                        const Icon(Icons.restaurant_menu, size: 15, color: AppColors.pureBlack),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             combo.itemsDescription!,
-                            style: const TextStyle(fontSize: 12, color: Colors.white),
+                            style: const TextStyle(fontSize: 12, color: AppColors.pureBlack, fontWeight: FontWeight.w500),
                           ),
                         ),
                       ],
@@ -211,7 +212,7 @@ class CombosTab extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     combo.description!,
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
+                    style: const TextStyle(fontSize: 12, color: AppColors.secondaryText),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -221,8 +222,8 @@ class CombosTab extends StatelessWidget {
                       currencyFormatter.format(combo.price),
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primaryOrange,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.pureBlack,
                       ),
                     ),
                     if (combo.originalPrice != null && combo.originalPrice! > combo.price) ...[
@@ -231,7 +232,7 @@ class CombosTab extends StatelessWidget {
                         currencyFormatter.format(combo.originalPrice),
                         style: const TextStyle(
                           fontSize: 14,
-                          color: Colors.grey,
+                          color: AppColors.mutedText,
                           decoration: TextDecoration.lineThrough,
                         ),
                       ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/dish.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
+import 'image_input_section.dart';
 
 class AddEditDishSheet extends StatefulWidget {
   final Dish? dish;
@@ -25,6 +26,7 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
   String? _selectedCategoryId;
   bool _isVeg = true;
   bool _available = true;
+  bool _isUploadingImage = false;
 
   @override
   void initState() {
@@ -91,10 +93,10 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                 children: [
                   Text(
                     isEditing ? 'Edit Dish' : 'Add New Dish',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.pureBlack),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, color: AppColors.pureBlack),
                     onPressed: () => Navigator.of(context).pop(),
                   )
                 ],
@@ -112,9 +114,8 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                 },
               ),
               const SizedBox(height: 12),
-              // Category Dropdown
               DropdownButtonFormField<String>(
-                value: _selectedCategoryId,
+                initialValue: _selectedCategoryId,
                 decoration: const InputDecoration(
                   labelText: 'Category *',
                 ),
@@ -147,7 +148,7 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                       controller: _priceController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                        labelText: 'Price (₹) *',
+                        labelText: 'Price (\u20B9) *',
                         hintText: '240',
                       ),
                       onChanged: (_) => _calculateDiscount(),
@@ -164,7 +165,7 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                       controller: _originalPriceController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                        labelText: 'Original (₹)',
+                        labelText: 'Original (\u20B9)',
                         hintText: '280',
                       ),
                       onChanged: (_) => _calculateDiscount(),
@@ -184,13 +185,12 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              ImageInputSection(
                 controller: _imageUrlController,
-                decoration: const InputDecoration(
-                  labelText: 'Image URL',
-                  hintText: 'https://images.unsplash.com/...',
-                  prefixIcon: Icon(Icons.image_outlined),
-                ),
+                label: 'Dish Image',
+                urlHint: 'https://images.unsplash.com/...',
+                token: provider.accessToken,
+                onUploadingChanged: (uploading) => setState(() => _isUploadingImage = uploading),
               ),
               const SizedBox(height: 12),
               Row(
@@ -199,9 +199,9 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppColors.darkSurface,
+                        color: AppColors.subtleSurface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white12),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -209,21 +209,23 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                           Row(
                             children: [
                               Container(
-                                width: 14,
-                                height: 14,
+                                width: 12,
+                                height: 12,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: _isVeg ? AppColors.vegGreen : AppColors.nonVegRed,
+                                  color: _isVeg ? AppColors.pureBlack : Colors.transparent,
+                                  border: Border.all(color: AppColors.pureBlack, width: 2),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Text(_isVeg ? 'Veg 🟢' : 'Non-Veg 🔴'),
+                              Text(
+                                _isVeg ? 'Veg' : 'Non-Veg',
+                                style: const TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w600),
+                              ),
                             ],
                           ),
                           Switch(
                             value: _isVeg,
-                            activeColor: AppColors.vegGreen,
-                            inactiveTrackColor: AppColors.nonVegRed.withOpacity(0.5),
                             onChanged: (val) => setState(() => _isVeg = val),
                           ),
                         ],
@@ -235,17 +237,19 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppColors.darkSurface,
+                        color: AppColors.subtleSurface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white12),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(_available ? 'In Stock' : 'Out of Stock'),
+                          Text(
+                            _available ? 'In Stock' : 'Out',
+                            style: const TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w600),
+                          ),
                           Switch(
                             value: _available,
-                            activeColor: AppColors.primaryOrange,
                             onChanged: (val) => setState(() => _available = val),
                           ),
                         ],
@@ -260,11 +264,9 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                 height: 50,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryOrange,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: provider.isSaving
+                  onPressed: (provider.isSaving || _isUploadingImage)
                       ? null
                       : () async {
                           if (_formKey.currentState!.validate()) {
@@ -306,17 +308,16 @@ class _AddEditDishSheetState extends State<AddEditDishSheet> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(isEditing ? 'Dish updated!' : 'Dish added to menu!'),
-                                  backgroundColor: Colors.green,
                                 ),
                               );
                             }
                           }
                         },
                   child: provider.isSaving
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? const CircularProgressIndicator(color: AppColors.pureWhite)
                       : Text(
                           isEditing ? 'Save Changes' : 'Add Dish to Menu',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                         ),
                 ),
               ),

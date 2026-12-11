@@ -90,9 +90,8 @@ class _AddEditCategoryDialogState extends State<AddEditCategoryDialog> {
                 const SizedBox(height: 12),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Active Category'),
+                  title: const Text('Active Category', style: TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w600)),
                   value: _active,
-                  activeColor: AppColors.primaryOrange,
                   onChanged: (val) => setState(() => _active = val),
                 ),
               ],
@@ -106,10 +105,6 @@ class _AddEditCategoryDialogState extends State<AddEditCategoryDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryOrange,
-            foregroundColor: Colors.white,
-          ),
           onPressed: provider.isSaving
               ? null
               : () async {
@@ -136,14 +131,13 @@ class _AddEditCategoryDialogState extends State<AddEditCategoryDialog> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(isEditing ? 'Category updated!' : 'Category added successfully!'),
-                          backgroundColor: Colors.green,
                         ),
                       );
                     }
                   }
                 },
           child: provider.isSaving
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.pureWhite))
               : Text(isEditing ? 'Save Changes' : 'Create Category'),
         ),
       ],

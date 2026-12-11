@@ -5,6 +5,7 @@ class Restaurant {
   final String? phone;
   final double? rating;
   final bool active;
+  final bool acceptingOrders;
 
   Restaurant({
     required this.id,
@@ -13,6 +14,7 @@ class Restaurant {
     this.phone,
     this.rating,
     this.active = true,
+    this.acceptingOrders = true,
   });
 
   factory Restaurant.fromJson(Map<String, dynamic> json) {
@@ -23,6 +25,7 @@ class Restaurant {
       phone: json['phone']?.toString() ?? json['contactNumber']?.toString(),
       rating: (json['rating'] is num) ? (json['rating'] as num).toDouble() : null,
       active: json['active'] ?? json['isOpen'] ?? true,
+      acceptingOrders: json['acceptingOrders'] is bool ? json['acceptingOrders'] as bool : true,
     );
   }
 
@@ -34,6 +37,7 @@ class Restaurant {
       if (phone != null) 'phone': phone,
       if (rating != null) 'rating': rating,
       'active': active,
+      'acceptingOrders': acceptingOrders,
     };
   }
 }

@@ -13,52 +13,62 @@ class NotificationsScreen extends StatelessWidget {
     final notifications = provider.notifications;
 
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.border),
+        ),
         title: const Text('In-App Notifications'),
         actions: [
           if (provider.unreadNotificationCount > 0)
             TextButton.icon(
-              icon: const Icon(Icons.done_all, color: AppColors.primaryOrange, size: 18),
+              icon: const Icon(Icons.done_all, color: AppColors.pureBlack, size: 18),
               label: const Text(
                 'Mark All Read',
-                style: TextStyle(color: AppColors.primaryOrange, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.pureBlack, fontSize: 12, fontWeight: FontWeight.w700),
               ),
               onPressed: () => provider.markAllNotificationsAsRead(),
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => provider.fetchNotifications(),
-        color: AppColors.primaryOrange,
-        child: (provider.isLoadingNotifications && notifications.isEmpty)
-            ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
-            : notifications.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey[600]),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'No notifications yet',
-                          style: TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.bold),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: RefreshIndicator(
+            onRefresh: () => provider.fetchNotifications(),
+            color: AppColors.pureBlack,
+            child: (provider.isLoadingNotifications && notifications.isEmpty)
+                ? const Center(child: CircularProgressIndicator(color: AppColors.pureBlack))
+                : notifications.isEmpty
+                    ? const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.notifications_off_outlined, size: 56, color: AppColors.mutedText),
+                            SizedBox(height: 12),
+                            Text(
+                              'No notifications yet',
+                              style: TextStyle(fontSize: 17, color: AppColors.pureBlack, fontWeight: FontWeight.w700),
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Order updates and system alerts will appear here',
+                              style: TextStyle(fontSize: 12, color: AppColors.mutedText),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Order updates and system alerts will appear here',
-                          style: TextStyle(fontSize: 12, color: Colors.white38),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: notifications.length,
-                    itemBuilder: (context, index) {
-                      final item = notifications[index];
-                      return _buildNotificationCard(context, item, provider);
-                    },
-                  ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: notifications.length,
+                        itemBuilder: (context, index) {
+                          final item = notifications[index];
+                          return _buildNotificationCard(context, item, provider);
+                        },
+                      ),
+          ),
+        ),
       ),
     );
   }
@@ -66,25 +76,23 @@ class NotificationsScreen extends StatelessWidget {
   Widget _buildNotificationCard(BuildContext context, NotificationModel item, PartnerProvider provider) {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      color: item.read ? AppColors.darkCard : AppColors.darkSurface,
+      color: item.read ? AppColors.pureWhite : AppColors.subtleSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: item.read ? Colors.white10 : AppColors.primaryOrange.withValues(alpha: 0.6),
-          width: item.read ? 1 : 1.5,
+          color: item.read ? AppColors.border : AppColors.pureBlack,
+          width: item.read ? 1 : 1.4,
         ),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: item.read
-              ? Colors.grey[800]
-              : AppColors.primaryOrange.withValues(alpha: 0.2),
+          backgroundColor: item.read ? AppColors.subtleSurface : AppColors.pureBlack,
           child: Icon(
             item.title.contains('ORDER') || item.title.contains('Order')
                 ? Icons.restaurant_rounded
                 : Icons.notifications_active_rounded,
-            color: item.read ? Colors.grey[400] : AppColors.primaryOrange,
+            color: item.read ? AppColors.secondaryText : AppColors.pureWhite,
             size: 20,
           ),
         ),
@@ -94,9 +102,9 @@ class NotificationsScreen extends StatelessWidget {
               child: Text(
                 item.title,
                 style: TextStyle(
-                  fontWeight: item.read ? FontWeight.normal : FontWeight.bold,
+                  fontWeight: item.read ? FontWeight.w500 : FontWeight.w700,
                   fontSize: 14,
-                  color: Colors.white,
+                  color: AppColors.pureBlack,
                 ),
               ),
             ),
@@ -105,7 +113,7 @@ class NotificationsScreen extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryOrange,
+                  color: AppColors.pureBlack,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -117,13 +125,13 @@ class NotificationsScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               item.message,
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              style: const TextStyle(fontSize: 12, color: AppColors.secondaryText),
             ),
             if (item.createdAt != null) ...[
               const SizedBox(height: 4),
               Text(
                 item.createdAt!,
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                style: const TextStyle(fontSize: 10, color: AppColors.mutedText),
               ),
             ],
           ],

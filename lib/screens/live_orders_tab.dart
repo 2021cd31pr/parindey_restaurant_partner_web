@@ -13,11 +13,11 @@ class LiveOrdersTab extends StatelessWidget {
 
   static const List<Map<String, String>> statusFilters = [
     {'label': 'All Orders', 'value': 'ALL'},
-    {'label': 'New 🔔', 'value': 'PLACED'},
-    {'label': 'Accepted 🍳', 'value': 'ACCEPTED'},
-    {'label': 'Preparing 👨‍🍳', 'value': 'PREPARING'},
-    {'label': 'Ready 📦', 'value': 'READY_FOR_PICKUP'},
-    {'label': 'Delivered 🏁', 'value': 'DELIVERED'},
+    {'label': 'New', 'value': 'PLACED'},
+    {'label': 'Accepted', 'value': 'ACCEPTED'},
+    {'label': 'Preparing', 'value': 'PREPARING'},
+    {'label': 'Ready', 'value': 'READY_FOR_PICKUP'},
+    {'label': 'Delivered', 'value': 'DELIVERED'},
   ];
 
   Future<void> _makePhoneCall(String phoneNumber) async {
@@ -33,15 +33,19 @@ class LiveOrdersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
-    final currencyFormatter = NumberFormat.currency(symbol: '₹', decimalDigits: 0);
+    final currencyFormatter = NumberFormat.currency(symbol: '\u20B9', decimalDigits: 0);
 
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       body: Column(
         children: [
-          // Filter Tabs Bar
           Container(
-            color: AppColors.darkCard,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: const BoxDecoration(
+              color: AppColors.pureWhite,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            width: double.infinity,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -50,17 +54,19 @@ class LiveOrdersTab extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
+                      showCheckmark: false,
                       label: Text(
                         filter['label']!,
                         style: TextStyle(
-                          color: isSelected ? Colors.white : Colors.white70,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 13,
+                          color: isSelected ? AppColors.pureWhite : AppColors.pureBlack,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 12.5,
                         ),
                       ),
                       selected: isSelected,
-                      selectedColor: AppColors.primaryOrange,
-                      backgroundColor: AppColors.darkSurface,
+                      selectedColor: AppColors.pureBlack,
+                      backgroundColor: AppColors.subtleSurface,
+                      side: BorderSide(color: isSelected ? AppColors.pureBlack : AppColors.border),
                       onSelected: (selected) {
                         if (selected) {
                           provider.setOrderStatusFilter(filter['value']!);
@@ -72,34 +78,33 @@ class LiveOrdersTab extends StatelessWidget {
               ),
             ),
           ),
-          // Orders List
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => provider.fetchOrders(),
-              color: AppColors.primaryOrange,
+              color: AppColors.pureBlack,
               child: (provider.isLoadingOrders && provider.orders.isEmpty)
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
+                  ? const Center(child: CircularProgressIndicator(color: AppColors.pureBlack))
                   : provider.orders.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey[600]),
+                              const Icon(Icons.receipt_long_outlined, size: 56, color: AppColors.mutedText),
                               const SizedBox(height: 12),
                               const Text(
                                 'No live orders found',
-                                style: TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.bold),
+                                style: TextStyle(fontSize: 17, color: AppColors.pureBlack, fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 6),
                               const Text(
                                 'Pull down to refresh live order stream',
-                                style: TextStyle(fontSize: 12, color: Colors.white38),
+                                style: TextStyle(fontSize: 12, color: AppColors.mutedText),
                               ),
                             ],
                           ),
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(14),
                           itemCount: provider.orders.length,
                           itemBuilder: (context, index) {
                             final order = provider.orders[index];
@@ -115,16 +120,21 @@ class LiveOrdersTab extends StatelessWidget {
 
   Widget _buildOrderCard(BuildContext context, OrderModel order, PartnerProvider provider, NumberFormat currencyFormatter) {
     final status = order.status.toUpperCase();
-    final isPrepActive = status == 'PLACED' || status == 'NEW' || status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT';
+    final isPrepActive = status == 'PLACED' ||
+        status == 'NEW' ||
+        status == 'ACCEPTED' ||
+        status == 'PREPARING' ||
+        status == 'RIDER_ASSIGNED' ||
+        status == 'OUT_FOR_PICKUP' ||
+        status == 'REACHED_RESTAURANT';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Card Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -132,21 +142,26 @@ class LiveOrdersTab extends StatelessWidget {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryOrange.withValues(alpha: 0.15),
+                          color: AppColors.subtleSurface,
                           borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
                         ),
-                        child: const Icon(Icons.receipt_outlined, color: AppColors.primaryOrange, size: 18),
+                        child: const Icon(Icons.receipt_outlined, color: AppColors.pureBlack, size: 18),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           order.orderId.length > 12
                               ? '#${order.orderId.substring(0, 8)}...'
                               : '#${order.orderId}',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppColors.pureBlack,
+                          ),
                         ),
                       ),
                     ],
@@ -156,38 +171,40 @@ class LiveOrdersTab extends StatelessWidget {
                 StatusBadge(status: order.status),
               ],
             ),
-            const Divider(height: 20, color: Colors.white12),
+            const Divider(height: 22),
 
-            // Live Kitchen Countdown Timer for active orders
             if (isPrepActive) ...[
               KitchenCountdownTimer(order: order),
               const SizedBox(height: 12),
             ],
 
-            // Customer Info (Name only - phone & address hidden)
             Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 16,
-                  backgroundColor: AppColors.darkSurface,
-                  child: Icon(Icons.person_outline, size: 18, color: Colors.white70),
+                  backgroundColor: AppColors.subtleSurface,
+                  child: const Icon(Icons.person_outline, size: 17, color: AppColors.pureBlack),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     order.customerName,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: AppColors.pureBlack,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
 
-            // Itemized Order List
             Container(
               decoration: BoxDecoration(
-                color: AppColors.darkSurface,
+                color: AppColors.subtleSurface,
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
               ),
               padding: const EdgeInsets.all(10),
               child: Column(
@@ -199,15 +216,15 @@ class LiveOrdersTab extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryOrange.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
+                            color: AppColors.pureBlack,
+                            borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
                             '${item.quantity}x',
                             style: const TextStyle(
-                              color: AppColors.primaryOrange,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                              color: AppColors.pureWhite,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11.5,
                             ),
                           ),
                         ),
@@ -215,12 +232,20 @@ class LiveOrdersTab extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item.dishName,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.pureBlack,
+                            ),
                           ),
                         ),
                         Text(
                           currencyFormatter.format(item.subtotal),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.pureBlack,
+                          ),
                         ),
                       ],
                     ),
@@ -230,7 +255,6 @@ class LiveOrdersTab extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Total & Payment Badge
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -238,18 +262,17 @@ class LiveOrdersTab extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: (order.paymentStatus?.toUpperCase() == 'PAID')
-                          ? Colors.green.withValues(alpha: 0.2)
-                          : Colors.orange.withValues(alpha: 0.2),
+                      color: AppColors.subtleSurface,
                       borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Text(
-                      '${order.paymentMethod ?? 'PAYMENT'} • ${order.paymentStatus ?? 'PAID'}',
+                      '${order.paymentMethod ?? 'PAYMENT'} \u2022 ${order.paymentStatus ?? 'PAID'}',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: (order.paymentStatus?.toUpperCase() == 'PAID') ? Colors.green : Colors.orange,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.pureBlack,
                       ),
                     ),
                   ),
@@ -257,13 +280,13 @@ class LiveOrdersTab extends StatelessWidget {
                 const SizedBox(width: 8),
                 Row(
                   children: [
-                    const Text('Total: ', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                    const Text('Total: ', style: TextStyle(color: AppColors.secondaryText, fontSize: 13)),
                     Text(
                       currencyFormatter.format(order.totalAmount),
                       style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primaryOrange,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.pureBlack,
                       ),
                     ),
                   ],
@@ -272,7 +295,6 @@ class LiveOrdersTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
 
-            // Action Buttons based on order status lifecycle
             _buildActionButtons(context, order, provider),
           ],
         ),
@@ -289,9 +311,9 @@ class LiveOrdersTab extends StatelessWidget {
           Expanded(
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                foregroundColor: AppColors.pureBlack,
+                side: const BorderSide(color: AppColors.pureBlack),
+                padding: const EdgeInsets.symmetric(vertical: 11),
               ),
               icon: const Icon(Icons.close_rounded, size: 18),
               label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Reject')),
@@ -303,9 +325,9 @@ class LiveOrdersTab extends StatelessWidget {
             flex: 2,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                backgroundColor: AppColors.pureBlack,
+                foregroundColor: AppColors.pureWhite,
+                padding: const EdgeInsets.symmetric(vertical: 11),
               ),
               icon: const Icon(Icons.soup_kitchen_rounded, size: 18),
               label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Accept Order')),
@@ -314,7 +336,11 @@ class LiveOrdersTab extends StatelessWidget {
           ),
         ],
       );
-    } else if (status == 'ACCEPTED' || status == 'PREPARING' || status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT') {
+    } else if (status == 'ACCEPTED' ||
+        status == 'PREPARING' ||
+        status == 'RIDER_ASSIGNED' ||
+        status == 'OUT_FOR_PICKUP' ||
+        status == 'REACHED_RESTAURANT') {
       return Column(
         children: [
           if (status == 'RIDER_ASSIGNED' || status == 'OUT_FOR_PICKUP' || status == 'REACHED_RESTAURANT') ...[
@@ -323,9 +349,9 @@ class LiveOrdersTab extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
-                color: Colors.blue.shade900.withValues(alpha: 0.2),
+                color: AppColors.subtleSurface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.shade400.withValues(alpha: 0.5)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -335,20 +361,20 @@ class LiveOrdersTab extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '🛵 Rider Assigned: ${order.deliveryPartnerName ?? 'Delivery Partner'}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.lightBlueAccent, fontSize: 13),
+                          'Rider Assigned: ${order.deliveryPartnerName ?? 'Delivery Partner'}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.pureBlack, fontSize: 13),
                         ),
                         if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
                           Text(
-                            '📞 Rider Phone: ${order.deliveryPartnerPhone}',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            'Rider Phone: ${order.deliveryPartnerPhone}',
+                            style: const TextStyle(color: AppColors.secondaryText, fontSize: 12),
                           ),
                       ],
                     ),
                   ),
                   if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.phone_forwarded, color: Colors.lightBlueAccent, size: 20),
+                      icon: const Icon(Icons.phone_forwarded, color: AppColors.pureBlack, size: 20),
                       onPressed: () => _makePhoneCall(order.deliveryPartnerPhone!),
                     ),
                 ],
@@ -359,8 +385,8 @@ class LiveOrdersTab extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.statusReady,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.pureBlack,
+                foregroundColor: AppColors.pureWhite,
                 padding: const EdgeInsets.symmetric(vertical: 11),
               ),
               icon: const Icon(Icons.takeout_dining_rounded, size: 18),
@@ -378,18 +404,18 @@ class LiveOrdersTab extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
-              color: Colors.green.shade900.withValues(alpha: 0.2),
+              color: AppColors.subtleSurface,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green.shade400.withValues(alpha: 0.5)),
+              border: Border.all(color: AppColors.border),
             ),
             child: const Row(
               children: [
-                Icon(Icons.takeout_dining_rounded, size: 18, color: Colors.greenAccent),
+                Icon(Icons.takeout_dining_rounded, size: 18, color: AppColors.pureBlack),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '📦 Food is packaged & ready on counter',
-                    style: TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                    'Food is packaged & ready on counter',
+                    style: TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ),
               ],
@@ -399,8 +425,8 @@ class LiveOrdersTab extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.statusOut,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.pureBlack,
+                foregroundColor: AppColors.pureWhite,
                 padding: const EdgeInsets.symmetric(vertical: 11),
               ),
               icon: const Icon(Icons.delivery_dining_rounded, size: 18),
@@ -415,9 +441,9 @@ class LiveOrdersTab extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.green.shade900.withValues(alpha: 0.15),
+          color: AppColors.subtleSurface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.green.shade400.withValues(alpha: 0.5)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -427,14 +453,14 @@ class LiveOrdersTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '🚴 Delivery Partner: ${order.deliveryPartnerName ?? 'En Route'}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent, fontSize: 14),
+                    'Delivery Partner: ${order.deliveryPartnerName ?? 'En Route'}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.pureBlack, fontSize: 13.5),
                   ),
                   if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      '📞 Rider Phone: ${order.deliveryPartnerPhone}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      'Rider Phone: ${order.deliveryPartnerPhone}',
+                      style: const TextStyle(color: AppColors.secondaryText, fontSize: 12.5),
                     ),
                   ],
                 ],
@@ -442,7 +468,7 @@ class LiveOrdersTab extends StatelessWidget {
             ),
             if (order.deliveryPartnerPhone != null && order.deliveryPartnerPhone!.isNotEmpty)
               IconButton(
-                icon: const Icon(Icons.phone_forwarded, color: Colors.greenAccent, size: 22),
+                icon: const Icon(Icons.phone_forwarded, color: AppColors.pureBlack, size: 22),
                 tooltip: 'Call Delivery Boy',
                 onPressed: () => _makePhoneCall(order.deliveryPartnerPhone!),
               ),
@@ -452,21 +478,21 @@ class LiveOrdersTab extends StatelessWidget {
     } else if (status == 'DELIVERED') {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.green.shade900.withValues(alpha: 0.15),
+          color: AppColors.subtleSurface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.green.shade400.withValues(alpha: 0.5)),
+          border: Border.all(color: AppColors.border),
         ),
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.check_circle, size: 16, color: Colors.greenAccent),
+            Icon(Icons.check_circle, size: 16, color: AppColors.pureBlack),
             SizedBox(width: 6),
             Text(
-              '🟢 Delivered & Completed',
-              style: TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13),
+              'Delivered & Completed',
+              style: TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w700, fontSize: 12.5),
             ),
           ],
         ),
@@ -477,12 +503,13 @@ class LiveOrdersTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.darkSurface,
+          color: AppColors.subtleSurface,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
         ),
         child: const Text(
-          'Order Cancelled ❌',
-          style: TextStyle(fontSize: 12, color: Colors.white54, fontWeight: FontWeight.bold),
+          'Order Cancelled',
+          style: TextStyle(fontSize: 12, color: AppColors.mutedText, fontWeight: FontWeight.w600),
         ),
       );
     }
@@ -497,7 +524,6 @@ class LiveOrdersTab extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () {
               Navigator.pop(ctx);
               provider.updateOrderStatus(orderId, newStatus);

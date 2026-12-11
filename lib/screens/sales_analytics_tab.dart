@@ -10,38 +10,31 @@ class SalesAnalyticsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
-    final currencyFormatter = NumberFormat.currency(symbol: '₹', decimalDigits: 0);
+    final currencyFormatter = NumberFormat.currency(symbol: '\u20B9', decimalDigits: 0);
     final stats = provider.salesAnalytics;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final gridColumns = screenWidth >= 850 ? 4 : 2;
 
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       body: RefreshIndicator(
         onRefresh: () => provider.fetchSalesAnalytics(),
-        color: AppColors.primaryOrange,
+        color: AppColors.pureBlack,
         child: (provider.isLoadingAnalytics && provider.salesAnalytics == null)
-            ? const Center(child: CircularProgressIndicator(color: AppColors.primaryOrange))
+            ? const Center(child: CircularProgressIndicator(color: AppColors.pureBlack))
             : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Restaurant Overview Header
+                    // Minimal Monochrome Black Overview Header
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.primaryOrange.withOpacity(0.9),
-                            AppColors.primaryAmber.withOpacity(0.8),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        color: AppColors.pureBlack,
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4)),
-                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,31 +47,37 @@ class SalesAnalyticsTab extends StatelessWidget {
                                   stats?.restaurantName ?? provider.activeRestaurantName,
                                   style: const TextStyle(
                                     fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.pureWhite,
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: Colors.black38,
+                                  color: AppColors.charcoal,
                                   borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white24),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                                    const Icon(Icons.star_rounded, color: AppColors.pureWhite, size: 17),
                                     const SizedBox(width: 4),
                                     Text(
                                       '${stats?.rating ?? 4.5} (${stats?.ratingCount ?? 0})',
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        color: AppColors.pureWhite,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           const Text(
                             'Live Restaurant Business Dashboard',
                             style: TextStyle(color: Colors.white70, fontSize: 12),
@@ -86,61 +85,60 @@ class SalesAnalyticsTab extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    // 4 Summary Metrics Grid
                     GridView.count(
-                      crossAxisCount: 2,
+                      crossAxisCount: gridColumns,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: 1.4,
+                      childAspectRatio: screenWidth >= 850 ? 1.55 : 1.45,
                       children: [
                         _buildSummaryCard(
                           title: "Today's Sales",
                           amount: currencyFormatter.format(stats?.dailySales ?? 0),
                           icon: Icons.today_rounded,
-                          color: Colors.blueAccent,
                         ),
                         _buildSummaryCard(
-                          title: "Weekly Sales",
+                          title: 'Weekly Sales',
                           amount: currencyFormatter.format(stats?.weeklySales ?? 0),
                           icon: Icons.calendar_view_week_rounded,
-                          color: Colors.purpleAccent,
                         ),
                         _buildSummaryCard(
-                          title: "Monthly Sales",
+                          title: 'Monthly Sales',
                           amount: currencyFormatter.format(stats?.monthlySales ?? 0),
                           icon: Icons.calendar_month_rounded,
-                          color: Colors.tealAccent,
                         ),
                         _buildSummaryCard(
-                          title: "Total Revenue",
+                          title: 'Total Revenue',
                           amount: currencyFormatter.format(stats?.totalRevenue ?? 0),
                           icon: Icons.account_balance_wallet_rounded,
-                          color: AppColors.primaryOrange,
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
 
-                    // Top Performing Dishes Section
                     const Text(
-                      '🔥 Top Performing Dishes',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      'Top Performing Dishes',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.pureBlack,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     if (stats == null || stats.topDishes.isEmpty)
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: AppColors.darkCard,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.pureWhite,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
                         ),
                         child: const Center(
-                          child: Text('No dish order stats yet', style: TextStyle(color: Colors.grey)),
+                          child: Text('No dish order stats yet', style: TextStyle(color: AppColors.mutedText)),
                         ),
                       )
                     else
@@ -150,41 +148,45 @@ class SalesAnalyticsTab extends StatelessWidget {
                         itemCount: stats.topDishes.length,
                         itemBuilder: (context, index) {
                           final topDish = stats.topDishes[index];
+                          final isTop = index == 0;
                           return Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: index == 0
-                                    ? Colors.amber
-                                    : (index == 1 ? Colors.grey[400] : (index == 2 ? Colors.brown[400] : AppColors.darkSurface)),
+                                backgroundColor: isTop ? AppColors.pureBlack : AppColors.subtleSurface,
                                 child: Text(
                                   '#${index + 1}',
                                   style: TextStyle(
-                                    color: index < 3 ? Colors.black : Colors.white,
-                                    fontWeight: FontWeight.bold,
+                                    color: isTop ? AppColors.pureWhite : AppColors.pureBlack,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
                                   ),
                                 ),
                               ),
                               title: Text(
                                 topDish.dishName,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: AppColors.pureBlack,
+                                ),
                               ),
                               subtitle: Text(
                                 'Unit Price: ${currencyFormatter.format(topDish.price)}',
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                style: const TextStyle(fontSize: 12, color: AppColors.mutedText),
                               ),
                               trailing: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryOrange.withOpacity(0.15),
+                                  color: AppColors.subtleSurface,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.primaryOrange.withOpacity(0.4)),
+                                  border: Border.all(color: AppColors.border),
                                 ),
                                 child: Text(
                                   '${topDish.ordersCount} Orders',
                                   style: const TextStyle(
-                                    color: AppColors.primaryOrange,
-                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.pureBlack,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -204,14 +206,13 @@ class SalesAnalyticsTab extends StatelessWidget {
     required String title,
     required String amount,
     required IconData icon,
-    required Color color,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.darkCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white10),
+        color: AppColors.pureWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,21 +221,28 @@ class SalesAnalyticsTab extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.secondaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-              Icon(icon, color: color, size: 22),
+              Icon(icon, color: AppColors.pureBlack, size: 20),
             ],
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               amount,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: color,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.pureBlack,
+                letterSpacing: -0.4,
               ),
             ),
           ),

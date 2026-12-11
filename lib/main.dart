@@ -26,14 +26,13 @@ class ParindeyPartnerApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Parindey Partner',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark,
+        theme: AppTheme.lightTheme,
+        themeMode: ThemeMode.light,
         home: Consumer<PartnerProvider>(
           builder: (context, provider, _) {
             if (provider.isInitializingSession) {
               return Scaffold(
-                backgroundColor: const Color(0xFF121212),
+                backgroundColor: AppColors.pureWhite,
                 body: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -42,22 +41,42 @@ class ParindeyPartnerApp extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         child: Image.asset(
                           'assets/images/app_logo.png',
-                          height: 120,
+                          height: 110,
                           fit: BoxFit.contain,
-                          errorBuilder: (ctx, err, stack) => const Icon(
-                            Icons.local_fire_department_rounded,
-                            size: 64,
-                            color: AppColors.primaryOrange,
+                          errorBuilder: (ctx, err, stack) => Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: AppColors.subtleSurface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Icon(
+                              Icons.storefront_rounded,
+                              size: 56,
+                              color: AppColors.pureBlack,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 16),
                       const Text(
                         'Parindey Partner',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.pureBlack,
+                          letterSpacing: -0.4,
+                        ),
                       ),
                       const SizedBox(height: 24),
-                      const CircularProgressIndicator(color: AppColors.primaryOrange),
+                      const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: AppColors.pureBlack,
+                        ),
+                      ),
                     ],
                   ),
                 ),

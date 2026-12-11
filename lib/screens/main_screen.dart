@@ -50,7 +50,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         }
       });
 
-      // Wire Foreground & Tap Handling for FCM Messages
+      // Wire Foreground & Tap Handling for FCM Messages (no-op on web)
       FirebaseMessagingService.init(
         onForegroundMessage: (data) {
           if (mounted) {
@@ -95,6 +95,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             orderId: newOrder.orderId,
             customerName: newOrder.customerName,
             onAccept: () => provider.acceptOrder(newOrder.orderId),
+            onReject: () => provider.updateOrderStatus(newOrder.orderId, 'CANCELLED'),
           );
         }
       });
@@ -113,12 +114,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final provider = Provider.of<PartnerProvider>(context);
 
-    // Count new placed orders for bottom bar badge
-    final newOrdersCount = provider.orders.where((o) => o.status.toUpperCase() == 'PLACED' || o.status.toUpperCase() == 'NEW').length;
+    final newOrdersCount = provider.orders
+        .where((o) => o.status.toUpperCase() == 'PLACED' || o.status.toUpperCase() == 'NEW')
+        .length;
     final unreadNotifications = provider.unreadNotificationCount;
 
     return Scaffold(
       appBar: AppBar(
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.border),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -128,24 +134,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(6),
                   child: Image.asset(
                     'assets/images/app_logo.png',
-                    height: 26,
+                    height: 24,
                     fit: BoxFit.contain,
                     errorBuilder: (ctx, err, stack) => const Icon(
-                      Icons.local_fire_department_rounded,
-                      color: AppColors.primaryOrange,
-                      size: 24,
+                      Icons.storefront_rounded,
+                      color: AppColors.pureBlack,
+                      size: 22,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 const Text(
                   'Parindey Partner',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    color: AppColors.pureBlack,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 2),
-            // Restaurant Selector Trigger
+            const SizedBox(height: 3),
             GestureDetector(
               onTap: () {
                 showDialog(
@@ -153,44 +163,60 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   builder: (_) => const RestaurantSelectorDialog(),
                 );
               },
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      provider.activeRestaurantName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: AppColors.primaryAmber, fontWeight: FontWeight.w500),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.subtleSurface,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        provider.activeRestaurantName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.pureBlack,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.primaryAmber),
-                ],
+                    const SizedBox(width: 2),
+                    const Icon(Icons.arrow_drop_down, size: 15, color: AppColors.pureBlack),
+                  ],
+                ),
               ),
             ),
           ],
         ),
         actions: [
-          // Notification Bell with Red Badge
           IconButton(
             tooltip: 'Notifications',
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                const Icon(Icons.notifications_outlined),
+                const Icon(Icons.notifications_outlined, color: AppColors.pureBlack),
                 if (unreadNotifications > 0)
                   Positioned(
-                    right: -2,
-                    top: -2,
+                    right: -3,
+                    top: -3,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
-                        color: Colors.redAccent,
+                        color: AppColors.pureBlack,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
                         '$unreadNotifications',
-                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: AppColors.pureWhite,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -203,7 +229,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.pureBlack),
             tooltip: 'Refresh Data',
             onPressed: () {
               provider.refreshAll();
@@ -213,7 +239,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             },
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
+            icon: const Icon(Icons.more_vert, color: AppColors.pureBlack),
             onSelected: (val) async {
               if (val == 'logout') {
                 showDialog(
@@ -224,7 +250,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
                         onPressed: () async {
                           Navigator.pop(ctx);
                           await provider.logout();
@@ -246,9 +271,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 value: 'logout',
                 child: Row(
                   children: [
-                    Icon(Icons.logout_rounded, color: Colors.redAccent, size: 20),
+                    Icon(Icons.logout_rounded, color: AppColors.pureBlack, size: 18),
                     SizedBox(width: 8),
-                    Text('Logout', style: TextStyle(color: Colors.redAccent)),
+                    Text('Logout', style: TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -256,50 +281,111 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      body: _tabs[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        type: BottomNavigationBarType.fixed,
-        items: [
-          BottomNavigationBarItem(
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.receipt_long_rounded),
-                if (newOrdersCount > 0)
-                  Positioned(
-                    right: -6,
-                    top: -4,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.redAccent,
-                        shape: BoxShape.circle,
+      body: Column(
+        children: [
+          if (!provider.isAcceptingOrders)
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.pureBlack,
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.pause_circle_filled_rounded, color: AppColors.pureWhite, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Shop is currently NOT taking orders',
+                          style: TextStyle(color: AppColors.pureWhite, fontWeight: FontWeight.w700, fontSize: 12),
+                        ),
                       ),
-                      child: Text(
-                        '$newOrdersCount',
-                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.pureWhite,
+                          foregroundColor: AppColors.pureBlack,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: provider.isTogglingAvailability
+                            ? null
+                            : () => provider.toggleAcceptingOrders(true),
+                        child: const Text('Go Online', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
-                    ),
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
-            label: 'Orders',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.restaurant_menu_rounded),
-            label: 'Menu',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.local_offer_rounded),
-            label: 'Deals',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.analytics_rounded),
-            label: 'Sales',
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: _tabs[_currentIndex],
+              ),
+            ),
           ),
         ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.pureWhite,
+          border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) => setState(() => _currentIndex = index),
+          type: BottomNavigationBarType.fixed,
+          items: [
+            BottomNavigationBarItem(
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.receipt_long_rounded),
+                  if (newOrdersCount > 0)
+                    Positioned(
+                      right: -7,
+                      top: -4,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: AppColors.pureBlack,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '$newOrdersCount',
+                          style: const TextStyle(
+                            color: AppColors.pureWhite,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              label: 'Orders',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.restaurant_menu_rounded),
+              label: 'Menu',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.local_offer_rounded),
+              label: 'Deals',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.analytics_rounded),
+              label: 'Sales',
+            ),
+          ],
+        ),
       ),
     );
   }

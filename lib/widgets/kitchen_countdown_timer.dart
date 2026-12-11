@@ -76,8 +76,8 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('⏱️ Kitchen prep time extended by +5 mins!'),
-            backgroundColor: Colors.green,
+            content: Text('Kitchen prep time extended by +5 mins'),
+            backgroundColor: AppColors.pureBlack,
             duration: Duration(seconds: 2),
           ),
         );
@@ -92,54 +92,61 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
     final minutes = (absSecs ~/ 60).toString().padLeft(2, '0');
     final seconds = (absSecs % 60).toString().padLeft(2, '0');
 
+    final Color bgColor = isDelayed ? AppColors.pureBlack : AppColors.subtleSurface;
+    final Color fgColor = isDelayed ? AppColors.pureWhite : AppColors.pureBlack;
+    final Color subColor = isDelayed ? Colors.white70 : AppColors.secondaryText;
+
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: isDelayed
-            ? Colors.red.shade900.withValues(alpha: 0.25)
-            : Colors.green.shade900.withValues(alpha: 0.2),
+        color: bgColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDelayed ? Colors.redAccent : Colors.greenAccent,
-          width: 1.2,
+          color: isDelayed ? AppColors.pureBlack : AppColors.border,
+          width: 1,
         ),
       ),
-      child: Column(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    isDelayed ? Icons.timer_off_rounded : Icons.timer_rounded,
-                    color: isDelayed ? Colors.redAccent : Colors.greenAccent,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
+          Expanded(
+            child: Row(
+              children: [
+                Icon(
+                  isDelayed ? Icons.timer_off_rounded : Icons.timer_rounded,
+                  color: fgColor,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text(
+                          Text(
                             'Kitchen Prep Timer',
-                            style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 10.5, color: subColor, fontWeight: FontWeight.w600),
                           ),
-                          if (widget.order.prepExtendedCount > 0) ...[
-                            const SizedBox(width: 6),
+                          if (widget.order.prepExtendedCount > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryOrange.withValues(alpha: 0.2),
+                                color: isDelayed ? Colors.white24 : AppColors.pureWhite,
                                 borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: isDelayed ? Colors.white30 : AppColors.border),
                               ),
                               child: Text(
-                                'Added +5m (x${widget.order.prepExtendedCount})',
-                                style: const TextStyle(fontSize: 9, color: AppColors.primaryOrange, fontWeight: FontWeight.bold),
+                                '+5m (x${widget.order.prepExtendedCount})',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  color: fgColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -147,37 +154,40 @@ class _KitchenCountdownTimerState extends State<KitchenCountdownTimer> {
                         isDelayed ? '00:00 (Delayed)' : '$minutes:$seconds remaining',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: isDelayed ? Colors.redAccent : Colors.greenAccent,
+                          fontWeight: FontWeight.w800,
+                          color: fgColor,
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
-
-              // +5 Mins Extension Button with Loading State
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryOrange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                icon: _isExtending
-                    ? const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.add_alarm_rounded, size: 14),
-                label: Text(
-                  _isExtending ? 'Updating...' : '+5 Mins',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                ),
-                onPressed: _isExtending ? null : _handleExtend,
-              ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isDelayed ? AppColors.pureWhite : AppColors.pureBlack,
+              foregroundColor: isDelayed ? AppColors.pureBlack : AppColors.pureWhite,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              minimumSize: Size.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            icon: _isExtending
+                ? SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: isDelayed ? AppColors.pureBlack : AppColors.pureWhite,
+                    ),
+                  )
+                : const Icon(Icons.add_alarm_rounded, size: 14),
+            label: Text(
+              _isExtending ? 'Updating...' : '+5 Mins',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+            onPressed: _isExtending ? null : _handleExtend,
           ),
         ],
       ),

@@ -4,6 +4,7 @@ class AuthResponse {
   final String? cityName;
   final String? accessToken;
   final String? refreshToken;
+  final bool acceptingOrders;
 
   AuthResponse({
     required this.restaurantId,
@@ -11,6 +12,7 @@ class AuthResponse {
     this.cityName,
     this.accessToken,
     this.refreshToken,
+    this.acceptingOrders = true,
   });
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class AuthResponse {
       cityName: json['cityName']?.toString(),
       accessToken: json['accessToken']?.toString() ?? json['token']?.toString(),
       refreshToken: json['refreshToken']?.toString(),
+      acceptingOrders: json['acceptingOrders'] is bool ? json['acceptingOrders'] as bool : true,
     );
   }
 
@@ -30,6 +33,7 @@ class AuthResponse {
       if (cityName != null) 'cityName': cityName,
       if (accessToken != null) 'accessToken': accessToken,
       if (refreshToken != null) 'refreshToken': refreshToken,
+      'acceptingOrders': acceptingOrders,
     };
   }
 }

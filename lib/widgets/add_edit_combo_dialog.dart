@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/combo.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
+import 'image_input_section.dart';
 
 class AddEditComboDialog extends StatefulWidget {
   final Combo? combo;
@@ -23,6 +24,7 @@ class _AddEditComboDialogState extends State<AddEditComboDialog> {
   late TextEditingController _imageUrlController;
   late TextEditingController _itemsDescController;
   bool _available = true;
+  bool _isUploadingImage = false;
 
   @override
   void initState() {
@@ -66,119 +68,116 @@ class _AddEditComboDialogState extends State<AddEditComboDialog> {
 
     return AlertDialog(
       title: Text(isEditing ? 'Edit Combo Deal' : 'Add New Combo Deal'),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Combo Name *',
-                  hintText: 'Super Meal Combo for 2',
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Combo name required';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _itemsDescController,
-                decoration: const InputDecoration(
-                  labelText: 'Included Items *',
-                  hintText: '2 Biryani + 2 Butter Naan + 1 Paneer Masala + 2 Cokes',
-                ),
-                maxLines: 2,
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Included items required';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descController,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'Ideal for 2 people',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _priceController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Combo Price (₹) *',
-                        hintText: '499',
-                      ),
-                      onChanged: (_) => _calculateDiscount(),
-                      validator: (val) {
-                        if (val == null || val.isEmpty) return 'Enter price';
-                        return null;
-                      },
-                    ),
+      content: SizedBox(
+        width: 440,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Combo Name *',
+                    hintText: 'Super Meal Combo for 2',
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _originalPriceController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Original (₹)',
-                        hintText: '650',
-                      ),
-                      onChanged: (_) => _calculateDiscount(),
-                    ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Combo name required';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _itemsDescController,
+                  decoration: const InputDecoration(
+                    labelText: 'Included Items *',
+                    hintText: '2 Biryani + 2 Butter Naan + 1 Paneer Masala + 2 Cokes',
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _discountController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Discount %',
-                        hintText: '23',
+                  maxLines: 2,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Included items required';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _descController,
+                  decoration: const InputDecoration(
+                    labelText: 'Description',
+                    hintText: 'Ideal for 2 people',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _priceController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Combo Price (\u20B9) *',
+                          hintText: '499',
+                        ),
+                        onChanged: (_) => _calculateDiscount(),
+                        validator: (val) {
+                          if (val == null || val.isEmpty) return 'Enter price';
+                          return null;
+                        },
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _imageUrlController,
-                decoration: const InputDecoration(
-                  labelText: 'Image URL',
-                  hintText: 'https://example.com/combo.jpg',
-                  prefixIcon: Icon(Icons.image_outlined),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _originalPriceController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Original (\u20B9)',
+                          hintText: '650',
+                        ),
+                        onChanged: (_) => _calculateDiscount(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _discountController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Discount %',
+                          hintText: '23',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Available Deal'),
-                value: _available,
-                activeColor: AppColors.primaryOrange,
-                onChanged: (val) => setState(() => _available = val),
-              ),
-            ],
+                const SizedBox(height: 12),
+                ImageInputSection(
+                  controller: _imageUrlController,
+                  label: 'Combo Image',
+                  urlHint: 'https://example.com/combo.jpg',
+                  token: provider.accessToken,
+                  onUploadingChanged: (uploading) => setState(() => _isUploadingImage = uploading),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Available Deal', style: TextStyle(color: AppColors.pureBlack, fontWeight: FontWeight.w600)),
+                  value: _available,
+                  onChanged: (val) => setState(() => _available = val),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: provider.isSaving ? null : () => Navigator.of(context).pop(),
+          onPressed: (provider.isSaving || _isUploadingImage) ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryOrange,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: provider.isSaving
+          onPressed: (provider.isSaving || _isUploadingImage)
               ? null
               : () async {
                   if (_formKey.currentState!.validate()) {
@@ -202,14 +201,13 @@ class _AddEditComboDialogState extends State<AddEditComboDialog> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Combo deal created successfully!'),
-                          backgroundColor: Colors.green,
                         ),
                       );
                     }
                   }
                 },
           child: provider.isSaving
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.pureWhite))
               : Text(isEditing ? 'Save Changes' : 'Create Combo'),
         ),
       ],

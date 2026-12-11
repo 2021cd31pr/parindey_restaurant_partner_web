@@ -12,6 +12,8 @@ class Dish {
   final bool isVeg;
   final bool available;
   final int ordersCount;
+  final double? rating;
+  final int ratingCount;
 
   Dish({
     required this.id,
@@ -27,6 +29,8 @@ class Dish {
     this.isVeg = true,
     this.available = true,
     this.ordersCount = 0,
+    this.rating,
+    this.ratingCount = 0,
   });
 
   factory Dish.fromJson(Map<String, dynamic> json) {
@@ -57,6 +61,8 @@ class Dish {
       isVeg: json['isVeg'] as bool? ?? true,
       available: json['available'] as bool? ?? true,
       ordersCount: (json['ordersCount'] is num) ? (json['ordersCount'] as num).toInt() : 0,
+      rating: (json['rating'] is num) ? (json['rating'] as num).toDouble() : null,
+      ratingCount: (json['ratingCount'] is num) ? (json['ratingCount'] as num).toInt() : 0,
     );
   }
 
@@ -75,6 +81,8 @@ class Dish {
       'isVeg': isVeg,
       'available': available,
       'ordersCount': ordersCount,
+      if (rating != null) 'rating': rating,
+      'ratingCount': ratingCount,
     };
   }
 
