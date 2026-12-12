@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/partner_provider.dart';
 import '../theme/app_theme.dart';
@@ -7,60 +9,77 @@ import 'restaurant_signup_screen.dart';
 import 'application_status_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  final String? presetUsername;
+  final String? presetPhone;
 
-  const LoginScreen({Key? key, this.presetUsername}) : super(key: key);
+  const LoginScreen({super.key, this.presetPhone});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _usernameController;
-  late TextEditingController _passwordController;
-  bool _obscurePassword = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _usernameController = TextEditingController(
-      text: (widget.presetUsername != null && widget.presetUsername!.isNotEmpty)
-          ? widget.presetUsername
-          : 'rahul',
-    );
-    _passwordController = TextEditingController(text: 'password');
-  }
+  late final TextEditingController _phone = TextEditingController(text: widget.presetPhone);
+  final _otp = TextEditingController();
+  bool _codeRequested = false;
+  bool _busy = false;
+  String? _error;
+  Timer? _resendTimer;
+  int _seconds = 0;
 
   @override
   void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
+    _resendTimer?.cancel();
+    _phone.dispose();
+    _otp.dispose();
     super.dispose();
   }
 
-  Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    FocusScope.of(context).unfocus();
-    final provider = Provider.of<PartnerProvider>(context, listen: false);
-
-    final success = await provider.login(
-      _usernameController.text.trim(),
-      _passwordController.text.trim(),
-    );
-
-    if (success && mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
-      );
-    } else if (provider.loginError != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(provider.loginError!),
-          backgroundColor: AppColors.pureBlack,
-        ),
-      );
+  Future<void> _submit({bool resend = false}) async {
+    if (_busy) return;
+    final phone = _phone.text.trim();
+    if (!RegExp(r'^\+?[1-9]\d{9,14}$').hasMatch(phone)) {
+      setState(() => _error = 'Enter your registered mobile number.');
+      return;
+    }
+    final otp = _otp.text.trim();
+    if (_codeRequested && !resend && !RegExp(r'^\d{6}$').hasMatch(otp)) {
+      setState(() => _error = 'Enter the 6-digit code.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final provider = context.read<PartnerProvider>();
+    try {
+      if (!_codeRequested || resend) {
+        await provider.sendOwnerOtp(phone);
+        if (!mounted) return;
+        _otp.clear();
+        setState(() {
+          _codeRequested = true;
+          _seconds = 60;
+        });
+        _resendTimer?.cancel();
+        _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+          setState(() => _seconds--);
+          if (_seconds == 0) timer.cancel();
+        });
+      } else {
+        final success = await provider.login(phone, otp);
+        if (!mounted) return;
+        if (success) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const MainScreen()),
+          );
+        } else {
+          setState(() => _error = provider.loginError ?? 'Could not sign in.');
+        }
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -114,231 +133,77 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<PartnerProvider>(context);
-
     return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(
-                      'assets/images/app_logo.png',
-                      height: 96,
-                      fit: BoxFit.contain,
-                      errorBuilder: (ctx, err, stack) => Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.pureWhite,
-                          border: Border.all(color: AppColors.border, width: 1.5),
-                        ),
-                        child: const Icon(
-                          Icons.storefront_rounded,
-                          size: 48,
-                          color: AppColors.pureBlack,
-                        ),
-                      ),
-                    ),
+      appBar: AppBar(title: const Text('Parindey Partner')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Restaurant owner login', style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                const Text('Sign in with the mobile number registered to your restaurant.'),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  enabled: !_busy && !_codeRequested,
+                  decoration: const InputDecoration(labelText: 'Registered mobile number'),
+                ),
+                if (_codeRequested) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _otp,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 6,
+                    enabled: !_busy,
+                    decoration: const InputDecoration(labelText: 'Verification code'),
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Parindey Partner',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                      color: AppColors.pureBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Restaurant Owner Partner Portal',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.mutedText,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Login Card Container
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Sign In to Manage Kitchen',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.pureBlack,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-
-                            TextFormField(
-                              controller: _usernameController,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Username *',
-                                hintText: 'e.g. rahul, pranjal',
-                                prefixIcon: Icon(Icons.person_outline),
-                              ),
-                              validator: (val) {
-                                if (val == null || val.trim().isEmpty) {
-                                  return 'Username is required';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _handleLogin(),
-                              decoration: InputDecoration(
-                                labelText: 'Password *',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                    color: AppColors.mutedText,
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                ),
-                              ),
-                              validator: (val) {
-                                if (val == null || val.isEmpty) {
-                                  return 'Password is required';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 22),
-
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                                onPressed: provider.isLoggingIn ? null : _handleLogin,
-                                child: provider.isLoggingIn
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(color: AppColors.pureWhite, strokeWidth: 2.2),
-                                      )
-                                    : const Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text('Sign In', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                                          SizedBox(width: 8),
-                                          Icon(Icons.arrow_forward, size: 18),
-                                        ],
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.pureBlack, width: 1.2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      icon: const Icon(Icons.storefront_rounded, size: 18),
-                      label: const Text(
-                        'New Restaurant Partner? Register Your Shop',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const RestaurantSignUpScreen()),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  TextButton.icon(
-                    icon: const Icon(Icons.search, size: 16, color: AppColors.pureBlack),
-                    label: const Text(
-                      'Already Applied? Check Application Status',
-                      style: TextStyle(
-                        color: AppColors.pureBlack,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                    onPressed: _showStatusDialog,
-                  ),
-
-                  const SizedBox(height: 16),
-                  const Text('Quick Demo Accounts:', style: TextStyle(color: AppColors.mutedText, fontSize: 12)),
-                  const SizedBox(height: 8),
                   Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
                     children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.storefront, size: 15, color: AppColors.pureBlack),
-                        label: const Text('Rahul Partner', style: TextStyle(color: AppColors.pureBlack, fontSize: 12)),
-                        backgroundColor: AppColors.pureWhite,
-                        side: const BorderSide(color: AppColors.border),
-                        onPressed: () {
-                          setState(() {
-                            _usernameController.text = 'rahul';
-                            _passwordController.text = 'password';
-                          });
-                        },
+                      TextButton(
+                        onPressed: _busy || _seconds > 0 ? null : () => _submit(resend: true),
+                        child: Text(_seconds > 0 ? 'Resend in ${_seconds}s' : 'Resend OTP'),
                       ),
-                      ActionChip(
-                        avatar: const Icon(Icons.storefront, size: 15, color: AppColors.pureBlack),
-                        label: const Text('Pranjal Partner', style: TextStyle(color: AppColors.pureBlack, fontSize: 12)),
-                        backgroundColor: AppColors.pureWhite,
-                        side: const BorderSide(color: AppColors.border),
-                        onPressed: () {
+                      TextButton(
+                        onPressed: _busy ? null : () {
+                          _resendTimer?.cancel();
                           setState(() {
-                            _usernameController.text = 'pranjal';
-                            _passwordController.text = 'password';
+                            _codeRequested = false;
+                            _error = null;
+                            _otp.clear();
                           });
                         },
+                        child: const Text('Change number'),
                       ),
                     ],
                   ),
                 ],
-              ),
+                if (_error case final error?)
+                  Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                const SizedBox(height: 16),
+                if (_busy) const LinearProgressIndicator(),
+                FilledButton(
+                  onPressed: _busy ? null : () => _submit(),
+                  child: Text(_codeRequested ? 'Verify OTP and sign in' : 'Send OTP'),
+                ),
+                const SizedBox(height: 18),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RestaurantSignUpScreen()),
+                  ),
+                  child: const Text('Register your restaurant'),
+                ),
+                TextButton(
+                  onPressed: _showStatusDialog,
+                  child: const Text('Check application status'),
+                ),
+              ],
             ),
           ),
         ),

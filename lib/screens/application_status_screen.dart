@@ -180,21 +180,6 @@ class _ApplicationStatusScreenState extends State<ApplicationStatusScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 14, color: AppColors.secondaryText),
             ),
-            if (response.assignedUsername != null && response.assignedUsername!.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.subtleSurface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Text(
-                  'Assigned Login Username: ${response.assignedUsername}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.pureBlack),
-                ),
-              ),
-            ],
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
@@ -206,7 +191,7 @@ class _ApplicationStatusScreenState extends State<ApplicationStatusScreen> {
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(
                       builder: (_) => LoginScreen(
-                        presetUsername: response.assignedUsername ?? '',
+                        presetPhone: _phoneController.text.trim(),
                       ),
                     ),
                     (route) => false,

@@ -72,15 +72,24 @@ class PartnerApiService {
     }
   }
 
+  Future<void> sendOwnerOtp(String phone) async {
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/v1/partner/send-otp'),
+      headers: headers,
+      body: jsonEncode({'phone': phone}),
+    ).timeout(timeoutDuration);
+    _processResponse(response);
+  }
+
   // --- Auth Login ---
   Future<Map<String, dynamic>> login({
-    required String username,
-    required String password,
+    required String phone,
+    required String otp,
   }) async {
     final url = '$baseUrl/api/v1/partner/login';
     final body = jsonEncode({
-      'username': username,
-      'password': password,
+      'phone': phone,
+      'otp': otp,
     });
 
     try {

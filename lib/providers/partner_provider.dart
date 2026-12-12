@@ -145,15 +145,17 @@ class PartnerProvider with ChangeNotifier {
   }
 
   // --- Auth Login & Logout ---
-  Future<bool> login(String username, String password) async {
+  Future<void> sendOwnerOtp(String phone) => _apiService.sendOwnerOtp(phone);
+
+  Future<bool> login(String phone, String otp) async {
     _isLoggingIn = true;
     _loginError = null;
     notifyListeners();
 
     try {
       final jsonResponse = await _apiService.login(
-        username: username.trim(),
-        password: password.trim(),
+        phone: phone.trim(),
+        otp: otp.trim(),
       );
 
       final auth = AuthResponse.fromJson(jsonResponse);
